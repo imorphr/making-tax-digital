@@ -1,0 +1,282 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<label id="company-label"></label>
+<button id="say-hello-btn">Say Hello To MTD</button>
+<button id="check-vat-btn">Check VAT</button>
+<button id="get-vat-obligation-btn">Get VAT Obligations</button>
+<button id="submit-return-btn">Submit VAT Return</button>
+<button id="get-vat-return-btn">Get VAT Return</button>
+<button id="get-vat-liabilities-btn">Get VAT Liabilities</button>
+<button id="get-payments-btn">Get Payments</button>
+<button id="get-penalties-btn">Get Penalties</button>
+<button id="get-financial-details-btn">Get Financial Details</button>
+<button id="go-to-tax-report-btn">Go to Tax Report</button>
+<pre id="input"></pre>
+<pre id="output"></pre>
+
+<script>
+    // Helper to get query params
+    function getQueryParam(param) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(param);
+    }
+
+    document.getElementById('say-hello-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        document.getElementById('company-label').textContent = companyName
+            ? `Company: ${companyName}`
+            : 'Company name not specified in URL.';
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.say_hello_to_hmrc', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('check-vat-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.lookup_number', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, target_vat_number: '553557881', requester_vat_numer: '553557881' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-vat-obligation-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_obligations', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, status: 'O' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('submit-return-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            return_data = {
+                "periodKey": "A004",
+                "vatDueSales": 105.5,
+                "vatDueAcquisitions": -100.45,
+                "totalVatDue": 5.05,
+                "vatReclaimedCurrPeriod": 105.15,
+                "netVatDue": 100.1,
+                "totalValueSalesExVAT": 300,
+                "totalValuePurchasesExVAT": 300,
+                "totalValueGoodsSuppliedExVAT": 3000,
+                "totalAcquisitionsExVAT": 3000,
+                "finalised": true
+            };
+            document.getElementById('input').textContent = JSON.stringify(return_data, null, 2);
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.submit_return', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, return_data: return_data })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-vat-return-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_return', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, period_key: 'A002' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-vat-liabilities-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_liabilities', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, from_date: '2018-04-05', to_date: '2018-12-21' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-payments-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_payments', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, from_date: '2018-04-05', to_date: '2018-12-21' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-penalties-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_penalties', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('get-financial-details-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.vat.fetch_penalty_financial_details', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({ company_name: companyName, penalty_charge_reference: 'XP123456789012' })
+            });
+
+            const data = await response.json();
+            document.getElementById('output').textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+
+    document.getElementById('go-to-tax-report-btn').addEventListener('click', async function () {
+        const companyName = getQueryParam('company_name');
+        if (!companyName) {
+            alert('company_name query parameter is missing in the URL.');
+            return;
+        }
+
+        try {
+            // frappe.set_route('query-report', 'Tax Ledger', { company: companyName });
+            window.location.href = `/app/query-report/Tax%20Ledger?company=${companyName}`;
+        } catch (error) {
+            document.getElementById('output').textContent = 'Error: ' + error;
+        }
+    });
+</script>
+{% endblock %}
