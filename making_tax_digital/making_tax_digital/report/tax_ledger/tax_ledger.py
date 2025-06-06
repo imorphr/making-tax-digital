@@ -101,10 +101,7 @@ def get_columns(filter):
 #TODO: Add check for iscancelled flag
 #TODO: Allow partial filters
 def get_result(filters):
-	print("@@@@@@@@@@@@@@@@@@GET RESULT CALLED @@@@@@@@@@@@@@@@@@@@@@")
-	print(filters)
-	if not filters or not filters.get("company") or not filters.get("box_id"):
-		print("@@@@@@@@@@@@@@@@@@ RETURNING NONE @@@@@@@@@@@@@@@@@@@@@@")
+	if not filters or not filters.get("company") or not filters.get("box"):
 		return None
 	query = f"""
 		SELECT
@@ -137,7 +134,7 @@ def get_conditions(filters):
 	conditions = []
 
 	if filters.get("account_type"):
-		conditions.append("`tabAccount`.account_type LIKE %(account_type)s")
+		conditions.append("`tabAccount`.account_type LIKE CONCAT('%%', %(account_type)s, '%%')")
 
 	if filters.get("account"):
 		filters.account = get_accounts_with_children(filters.account)
@@ -145,13 +142,13 @@ def get_conditions(filters):
 			conditions.append("account in %(account)s")
 
 	if filters.get("voucher_type"):
-		conditions.append("`tabGL Entry`.voucher_type LIKE %(voucher_type)s")
+		conditions.append("`tabGL Entry`.voucher_type LIKE CONCAT('%%', %(voucher_type)s, '%%')")
 
 	if filters.get("taxes_and_charges"):
-		conditions.append("(`tabSales Invoice`.taxes_and_charges LIKE %(taxes_and_charges)s) OR (`tabPurchase Invoice`.taxes_and_charges LIKE %(taxes_and_charges)s)")
+		conditions.append("(`tabSales Invoice`.taxes_and_charges LIKE CONCAT('%%', %(taxes_and_charges)s, '%%')) OR (`tabPurchase Invoice`.taxes_and_charges LIKE CONCAT('%%', %(taxes_and_charges)s, '%%'))")
 
 	if filters.get("tax_category"):
-		conditions.append("(`tabSales Taxes and Charges Template`.tax_category LIKE %(tax_category)s) OR (`tabPurchase Taxes and Charges Template`.tax_category LIKE %(tax_category)s)")
+		conditions.append("(`tabSales Taxes and Charges Template`.tax_category LIKE CONCAT('%%', %(tax_category)s, '%%')) OR (`tabPurchase Taxes and Charges Template`.tax_category LIKE CONCAT('%%', %(tax_category)s, '%%'))")
 	
 	conditionStr = "and {}".format(" and ".join(conditions)) if conditions else ""
 	return conditionStr

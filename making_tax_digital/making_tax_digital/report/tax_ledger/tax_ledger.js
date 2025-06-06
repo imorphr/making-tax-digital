@@ -1,53 +1,18 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
-// function load_filter_and_refresh(report) {
-// 	const queryParams = frappe.utils.get_query_params();
-
-// 	const company_name = queryParams.company_name;
-// 	const box_id = queryParams.box_id;
-
-// 	if (!company_name) {
-// 		frappe.msgprint('Missing company name in URL parameters');
-// 		return;
-// 	}
-
-// 	if (!box_id) {
-// 		frappe.msgprint('Missing box id in URL parameters');
-// 		return;
-// 	}
-
-// 	// Show loading spinner and delay execution
-// 	// report.toggle_loading(true);
-
-// 	return new Promise((resolve, reject) => {
-// 		frappe.call({
-// 			method: "making_tax_digital.api.mtd.report_settings.get_saved_tax_settings",
-// 			args: {
-// 				company: company_name,
-// 				box_id: "1"
-// 			},
-// 			callback: function (r) {
-// 				if (r.message) {
-// 					const filters = r.message;
-// 					for (const key in filters) {
-// 						report.set_filter_value(key, filters[key]);
-// 					}
-// 				}
-// 				// report.toggle_loading(false);
-// 				resolve();
-// 			},
-// 			error: function (err) {
-// 				frappe.msgprint('Error fetching saved settings: {0}', [err.message]);
-// 				// report.toggle_loading(false);
-// 				reject();
-// 			}
-// 		});
-// 	})
-// }
-
 frappe.query_reports["Tax Ledger"] = {
-	"filters": [
+	filters: get_filters(),
+
+	onload: function (report) {
+		report.page.set_primary_action(__('Save Box Filter Setting'), function () {
+			save_box_filter_setting(report);
+		});
+	},
+};
+
+function get_filters() {
+	return [
 		{
 			fieldname: "company",
 			label: __("Company"),
@@ -57,9 +22,10 @@ frappe.query_reports["Tax Ledger"] = {
 			reqd: 1,
 		},
 		{
-			fieldname: "box_id",
+			fieldname: "box",
 			label: __("Box"),
-			fieldtype: "Data"
+			fieldtype: "Data",
+			read_only: 1
 		},
 		{
 			fieldname: "account_type",
@@ -92,30 +58,40 @@ frappe.query_reports["Tax Ledger"] = {
 			label: __("Tax Category"),
 			fieldtype: "Data"
 		}
-	],
+	];
+}
 
-	onload: function (report) {
-		report.page.add_inner_button(__('Save'), function () {
-			// Get all filter values as an object
-			const filters = report.get_values();
-			const company = filters.company;
-			frappe.call({
-				method: "making_tax_digital.api.mtd.report_settings.save_tax_settings",
-				args: {
-					company: company,
-					box_id: "1",
-					filters: filters
-				},
-				callback: function (r) {
-					if (r.message === "ok") {
-						frappe.msgprint(__('Settings saved successfully!'));
-						frappe.set_route("Form", "Company", company);
+function save_box_filter_setting(report) {
+	const filters = report.get_values();
+	const company = filters.company;
+	if (!company) {
+		frappe.msgprint(__('Please select a company first.'));
+		return;
+	}
+	frappe.call({
+		method: "making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api.save_box_filters",
+		args: {
+			company: company,
+			box: filters.box,
+			serialized_filter_json: JSON.stringify(filters)
+		},
+		callback: function (r) {
+			if (r.message && r.message.status === "success") {
+				frappe.msgprint(__('Settings saved successfully!'));
+				frappe.db.get_value("Company MTD Setting", { company: company }, "name").then(res => {
+					if (res && res.message && res.message.name) {
+						frappe.set_route("Form", "Company MTD Setting", res.message.name).then(() => {
+							// Ensure the form reloads with the latest data
+							if (cur_frm && cur_frm.reload_doc) {
+								cur_frm.reload_doc();
+							}
+						});
+					} else {
+						frappe.msgprint(__('Could not find Company MTD Setting for company.'));
 					}
-				}
-			});
-		});
-		// return load_filter_and_refresh(report);
-	},
+				});
+			}
+		}
+	});
+}
 
-
-};
