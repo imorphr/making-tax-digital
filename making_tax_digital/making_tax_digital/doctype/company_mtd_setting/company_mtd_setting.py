@@ -1,0 +1,48 @@
+# Copyright (c) 2025, Vimal Patel and contributors
+# For license information, please see license.txt
+
+import frappe
+from frappe.model.document import Document
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_boxes
+
+class CompanyMTDSetting(Document):
+	def validate(self):
+		self.ensure_single_settings_per_company()
+		self.ensure_unique_mtd_connection()
+		self.ensure_box_settings_exists()
+
+	def ensure_single_settings_per_company(self):
+		# Check if another settings document exists for this company
+		if self.company:
+			existing = frappe.db.exists(
+							"Company MTD Setting",
+							{"company": self.company, "name": ["!=", self.name]}
+						)
+		if existing:
+			frappe.throw(
+				("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(self.company)
+			)
+
+	def ensure_unique_mtd_connection(self):
+        # Check if the same mtd_connection is used in another company
+		if self.mtd_connection:
+			existing = frappe.db.exists(
+				"Company MTD Setting",
+				{"mtd_connection": self.mtd_connection, "name": ["!=", self.name]}
+			)
+			if existing:
+				frappe.throw(
+					("The MTD Connection '{0}' is already assigned to another company. Each MTD Connection must be unique per company.").format(self.mtd_connection)
+				)
+
+	def ensure_box_settings_exists(self):
+		required_boxes = set(get_required_boxes())
+		present_boxes = {row.box for row in self.box_settings}
+		missing = required_boxes - present_boxes
+
+		if missing:
+			frappe.throw(
+                f"Missing VAT Box Filters for box numbers: {', '.join(sorted(missing))}"
+            )
+
+	

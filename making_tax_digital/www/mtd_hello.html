@@ -1,0 +1,47 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<h1>Hello, {{ frappe.session.user }}</h1>
+
+<label for="company">Company Name:</label>
+<input type="text" id="company" placeholder="Enter company name" />
+
+<button id="call-api">Allow Access To VAT Data</button>
+<div id="response"></div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('call-api').addEventListener('click', async function () {
+            // alert('Clicked!!!!');
+            const companyName = document.getElementById('company').value;
+            if (!companyName) {
+                alert('Please enter a company name.');
+                return;
+            }
+            // Call the initiate_mtd_oauth_flow API
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.auth.initiate_mtd_oauth_flow', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token
+                },
+                body: JSON.stringify({
+                    company_name: companyName,
+                    success_uri: '/mtd_show_response?company_name=' + companyName
+                })
+            });
+            if (response.ok) {
+                const data = await response.json();
+                const authorizationUrl = data.message.authorization_url;
+
+                // Redirect the user to the authorization URL
+                window.location.href = authorizationUrl;
+            } else {
+                const errorData = await response.json();
+                alert(`Error: ${errorData.message || "Failed to initiate OAuth flow."}`);
+            }
+        });
+    });
+</script>
+{% endblock %}

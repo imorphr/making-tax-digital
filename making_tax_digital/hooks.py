@@ -83,7 +83,7 @@ app_license = "bsl-1.0"
 # ------------
 
 # before_install = "making_tax_digital.install.before_install"
-# after_install = "making_tax_digital.install.after_install"
+after_install = "making_tax_digital.install.after_install"
 
 # Uninstallation
 # ------------
