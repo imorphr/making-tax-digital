@@ -1,0 +1,102 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<h1>Hello {{ frappe.session.user }}, This is a test page for fraud prevention headers</h1>
+<label>Application Auth Token:</label>
+<input type="text" id="auth-token" placeholder="Enter application auth token" />
+<button id="test-headers">Test Fraud Prevention Headers</button>
+<pre id="response"></pre>
+
+<script>
+    /**
+     * Calculates the local timezone offset from UTC and formats it as UTC±<hh>:<mm>.
+     * Note: UTC itself does not have an offset. This function calculates the
+     * local system's timezone offset relative to UTC.
+     *
+     * @returns {string} The local timezone offset formatted as UTC±<hh>:<mm>.
+     */
+    function getLocalTimezoneOffsetUTCFormat() {
+        // Get the current date and time.
+        const now = new Date();
+
+        // getTimezoneOffset() returns the difference in minutes between UTC and local time.
+        // It returns a positive value if the local time is behind UTC (e.g., UTC-5 returns 300).
+        // It returns a negative value if the local time is ahead of UTC (e.g., UTC+1 returns -60).
+        const offsetMinutes = now.getTimezoneOffset();
+
+        // Determine the sign for the offset string.
+        // We invert the sign from getTimezoneOffset() to match the UTC± convention.
+        const sign = offsetMinutes > 0 ? "-" : "+";
+
+        // Get the absolute value of the offset minutes for calculation.
+        const absOffsetMinutes = Math.abs(offsetMinutes);
+
+        // Calculate hours and remaining minutes from the total offset minutes.
+        const hours = Math.floor(absOffsetMinutes / 60);
+        const minutes = absOffsetMinutes % 60;
+
+        // Format hours and minutes to always have two digits (e.g., 5 becomes 05).
+        const formattedHours = String(hours).padStart(2, '0');
+        const formattedMinutes = String(minutes).padStart(2, '0');
+
+        // Construct the final string in the desired format.
+        return `UTC${sign}${formattedHours}:${formattedMinutes}`;
+    }
+
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : null;
+    }
+
+    function setCookie(name, value) {
+        const expires = new Date();
+        expires.setFullYear(expires.getFullYear() + 20); // 20 years from now
+        document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires.toUTCString()}; path=/; SameSite=Lax`;
+    }
+
+    function generateUUID() {
+        return crypto.randomUUID();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const deviceId = getCookie("ERPNext-MTD-Gov-Client-Device-Id");
+        if (!deviceId) {
+            const newDeviceId = generateUUID();
+            setCookie("ERPNext-MTD-Gov-Client-Device-Id", newDeviceId);
+        }
+
+        const utcOffsetFormat = getLocalTimezoneOffsetUTCFormat();
+
+        document.getElementById('test-headers').addEventListener('click', async function () {
+            // Call the initiate_mtd_oauth_flow API
+            const response = await fetch('/api/method/making_tax_digital.api.mtd.fraud_prevention.validate_fraud_prevention_headers.validate_fraud_prevention_headers', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Frappe-CSRF-Token': frappe.csrf_token,
+                    'Test-Echo-Header': 'test-echo-value',
+                    'ERPNext-MTD-Gov-Client-Browser-JS-User-Agent': window.navigator.userAgent,
+                    'ERPNext-MTD-Gov-Client-Screens': `width=${window.screen.width}&height=${window.screen.height}&scaling-factor=${window.devicePixelRatio}&colour-depth=${window.screen.colorDepth}`,
+                    'ERPNext-MTD-Gov-Client-Timezone': utcOffsetFormat,
+                    'ERPNext-MTD-Gov-Client-Window-Size': `width=${window.innerWidth}&height=${window.innerHeight}`,
+                    // 'X-Test-Forwarded-For': '123.201.95.61, 70.41.3.18, 150.172.238.178' // Simulated chain
+                },
+                body: JSON.stringify({
+                    app_auth_token: document.getElementById('auth-token').value
+                })
+            });
+            if (response.ok) {
+                const data = await response.json();
+                document.getElementById('response').innerText = JSON.stringify(data, null, 2);
+
+            } else {
+                const errorData = await response.json();
+                const errorMessage = errorData.message || errorData.exception || "Failed to test."
+                const errorTrace = errorData.exc
+                document.getElementById('response').innerText = `\nError: ${errorMessage}\n\n\nTrace: ${errorTrace}`;
+            }
+        });
+    });
+</script>
+{% endblock %}
