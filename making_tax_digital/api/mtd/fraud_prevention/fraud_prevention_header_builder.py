@@ -48,11 +48,12 @@ class FraudPreventionHeaderBuilder:
     APP_NAME = "making_tax_digital"
     DEFAULT_APP_VERSION = "1.0.0"
 
-    def __init__(self, user: str, client_request_headers: dict, cookies: dict, remote_addr: str):
+    def __init__(self, user: str, client_request_headers: dict, cookies: dict, remote_addr: str, remote_port: str):
         self.user = user
         self.client_request_headers = client_request_headers
         self.cookies = cookies
         self.remote_addr = remote_addr
+        self.remote_port = remote_port
         
         self.headers = {}   # Initialize headers dictionary
 
@@ -113,11 +114,8 @@ class FraudPreventionHeaderBuilder:
             self.headers[self.GOV_CLIENT_PUBLIC_IP_TIMESTAMP] = ""
         return self
 
-    # CONCERN: For setup with load balancers, proxies and gateways, the public port is often not available.
-    # So in most of the present deployment setups it is not possible to get the client public tcp port. Client browser has no way to
-    # know the client tcp port of ajax request so it is not possible to collect from client browser too.
     def set_client_public_port(self) -> "FraudPreventionHeaderBuilder":
-        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = ""
+        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = self.remote_port if self.remote_port else ""
         return self
 
     # Hint: The client browser should use "window.screen" to get height, width, scaling-factor and colour-depth
