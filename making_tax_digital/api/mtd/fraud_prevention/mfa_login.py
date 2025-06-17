@@ -2,8 +2,8 @@ import hashlib
 import frappe
 from frappe.twofactor import should_run_2fa
 from frappe.utils import now_datetime
-from pytz import UTC
 from urllib.parse import quote
+import pytz
 
 def update_latest_mfa_login(user: str):
     if user != 'Guest' and should_run_2fa(user):
@@ -54,8 +54,7 @@ def get_gov_client_multi_factor_header_value(user: str) -> str:
         return ""
     
     method = get_method_to_use_in_multi_factor_header(login_info.method)
-    #TODO: Concern: Following line is not giving UTC, it is giving time in configured timezone
-    utc_timestamp_str = get_utc_timestamp_str(login_info.latest_2fa_login_time) 
+    utc_timestamp_str = get_utc_str_from_local_time(login_info.latest_2fa_login_time) 
     salt = get_reference_salt()
 
     reference_str = f"{user}|{method}|{salt}"
@@ -70,14 +69,26 @@ def get_method_to_use_in_multi_factor_header(method: str) -> str:
         mtd_method = "AUTH_CODE"
     return mtd_method
 
-def get_utc_timestamp_str(login_timestamp):
-    utc_timestamp = login_timestamp.astimezone(UTC)
-    utc_timestamp_str = utc_timestamp.strftime("%Y-%m-%dT%H:%MZ")
-    return utc_timestamp_str
-
 def get_reference_salt():
     settings = frappe.get_single("MTD General Settings")
     salt = settings.get_password("multi_factor_header_reference_salt")
     return salt
 
+def get_utc_str_from_local_time(local_timestamp):
+    timezone = pytz.timezone(frappe.utils.data.get_system_timezone())
+    utc_timestamp = convert_timezone_to_utc(local_timestamp, timezone)
+    utc_timestamp_str = get_utc_timestamp_str(utc_timestamp)
+    return utc_timestamp_str
+
+def convert_timezone_to_utc(local_timestamp, time_zone):
+    """
+    Convert a local timestamp to UTC. If the timestamp is naive (no timezone info),
+    it will assume the provided time_zone.
+    """
+    if local_timestamp.tzinfo is None:
+        local_timestamp = time_zone.localize(local_timestamp)
+    return local_timestamp.astimezone(pytz.UTC)
+
+def get_utc_timestamp_str(utc_timestamp):
+    return utc_timestamp.strftime("%Y-%m-%dT%H:%MZ")
 
