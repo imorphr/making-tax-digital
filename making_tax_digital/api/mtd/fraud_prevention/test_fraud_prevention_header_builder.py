@@ -1,7 +1,9 @@
+import frappe
 from frappe.tests.utils import FrappeTestCase
 import uuid
 from urllib.parse import quote
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilder
+from making_tax_digital.api.mtd.fraud_prevention.mfa_login import update_latest_mfa_login
 
 #TODO: Only positive test cases are written. Negative test cases should be written later.
 class TestFraudPreventionHeaderBuilder(FrappeTestCase):
@@ -37,9 +39,36 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.builder.set_device_id()
         self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_DEVICE_ID], self.device_id)
 
-    def test_set_multi_factor_sets_empty_string(self):
+    def test_set_multi_factor_sets_empty_string_if_no_2FA(self):
+        frappe.db.set_value("System Settings", "System Settings", {
+            "enable_two_factor_auth": 0
+        })
         self.builder.set_multi_factor()
         self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR], "")
+
+    def test_set_multi_factor_sets_non_empty_value_if_2FA_enabled(self):
+        frappe.db.set_value("System Settings", "System Settings", {
+            "enable_two_factor_auth": 1,
+            "two_factor_method": "OTP App"
+        })
+
+        # Create a user if not exists
+        if not frappe.db.exists("User", self.user):
+            user = frappe.new_doc("User")
+            user.update({
+                "email": self.user,
+                "first_name": "Test",
+                "last_name": "MFA",
+                "enabled": 1
+            })
+            user.insert(ignore_permissions=True)
+
+        update_latest_mfa_login(self.user)  # Mimic user login with OTP by directly updating "Latest 2FA User Login" record
+        self.builder.set_multi_factor()
+        self.assertIsNotNone(self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR])
+        self.assertIn("type=", self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR])
+        self.assertIn("timestamp=", self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR])
+        self.assertIn("unique-reference=", self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR])
 
     def test_set_client_public_ip_sets_ip(self):
         self.builder.set_client_public_ip()

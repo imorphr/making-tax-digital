@@ -40,8 +40,6 @@ def upsert_latest_mfa_login(user: str, method: str):
         })
         doc.insert(ignore_permissions=True)
 
-    frappe.db.commit()
-
 def get_gov_client_multi_factor_header_value(user: str) -> str:
     login_info = frappe.get_value(
         "Latest 2FA User Login",
@@ -56,7 +54,6 @@ def get_gov_client_multi_factor_header_value(user: str) -> str:
     method = get_method_to_use_in_multi_factor_header(login_info.method)
     utc_timestamp_str = get_utc_str_from_local_time(login_info.latest_2fa_login_time) 
     salt = get_reference_salt()
-
     reference_str = f"{user}|{method}|{salt}"
     unique_reference_hash = hashlib.sha256(reference_str.encode("utf-8")).hexdigest()
     return f"type={quote(method)}&timestamp={quote(utc_timestamp_str)}&unique-reference={quote(unique_reference_hash)}"
