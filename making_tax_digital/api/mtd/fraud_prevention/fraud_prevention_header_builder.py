@@ -7,6 +7,7 @@ from urllib.parse import quote
 import frappe
 from making_tax_digital.api.mtd.fraud_prevention.ip_chain_analyzer import IPChainAnalyzer
 from making_tax_digital.api.mtd.fraud_prevention.display_header_validator import DisplayHeaderValidator
+from making_tax_digital.api.mtd.fraud_prevention.mfa_login import get_gov_client_multi_factor_header_value
 
 #Question: If any header value is not available then should we skip that header or set it to empty string?
 class FraudPreventionHeaderBuilder:
@@ -88,7 +89,7 @@ class FraudPreventionHeaderBuilder:
     # Hint: To be implemented later if HMRC says this header is must
     # Question: If HMRC says it is must, Frappe supports 2FA. So will have to query frappe for these details.
     def set_multi_factor(self) -> "FraudPreventionHeaderBuilder":
-        self.headers[self.GOV_CLIENT_MULTI_FACTOR] = ""  
+        self.headers[self.GOV_CLIENT_MULTI_FACTOR] = get_gov_client_multi_factor_header_value(self.user)  
         return self
     
     # Concern: Here there are cases, (1) both client and server are in same private network or vpn => Expectation in this case is ??

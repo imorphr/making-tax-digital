@@ -91,6 +91,10 @@ after_install = "making_tax_digital.install.after_install"
 # before_uninstall = "making_tax_digital.uninstall.before_uninstall"
 # after_uninstall = "making_tax_digital.uninstall.after_uninstall"
 
+# Login
+# ------
+on_login = "making_tax_digital.login_handler.on_login"
+
 # Integration Setup
 # ------------------
 # To set up dependencies/integrations with other apps

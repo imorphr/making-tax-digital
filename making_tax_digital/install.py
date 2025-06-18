@@ -1,7 +1,9 @@
 import frappe
+import secrets
 
 def after_install():
     create_mtd_connected_app()
+    initialize_multi_factor_header_reference_salt()
 
 def create_mtd_connected_app():
     provider_name = "MTD"
@@ -25,6 +27,14 @@ def create_mtd_connected_app():
 
         connected_app.insert(ignore_permissions=True)
         frappe.db.commit()
+
+def initialize_multi_factor_header_reference_salt():
+    salt = secrets.token_hex(32)                        # Generate a secure random 64-char hex string
+    doc = frappe.get_single("MTD General Settings")     # Load the Single Doctype
+    doc.multi_factor_header_reference_salt = salt
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
+
 
 class MTDConfig:
     """Class to encapsulate MTD configuration logic."""
