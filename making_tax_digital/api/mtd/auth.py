@@ -27,14 +27,14 @@ def has_alive_mtd_auth_token(company_name):
 
 def get_mtd_connected_app(company_name):
     # Fetch the Company document
-    company = frappe.get_doc("Company", company_name)
-    if not company:
-        frappe.throw(f"Company not found: {company_name}")
+    company_mtd_setting = frappe.get_doc("Company MTD Setting", company_name)
+    if not company_mtd_setting:
+        frappe.throw(f"MTD setting not found for company: {company_name}")
     
     # Get the MTD Connection field from the Company document
-    connected_app_name = company.custom_mtd_connection
+    connected_app_name = company_mtd_setting.mtd_connection
     if not connected_app_name:
-        frappe.throw(f"MTD Connection is not set for the company: {company.name}")
+        frappe.throw(f"MTD Connection is not set for the company: {company_mtd_setting.name}")
     
     # Fetch the Connected App document
     connected_app = frappe.get_doc("Connected App", connected_app_name)
