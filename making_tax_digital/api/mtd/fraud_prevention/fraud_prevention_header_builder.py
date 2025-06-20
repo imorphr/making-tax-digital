@@ -221,3 +221,27 @@ class FraudPreventionHeaderBuilder:
 
     def build(self) -> dict:
         return dict(self.headers)
+
+class FraudPreventionHeaderBuilderFactory:
+    """
+    Factory to create FraudPreventionHeaderBuilder instances.
+    """
+
+    @staticmethod
+    def create() -> FraudPreventionHeaderBuilder:
+        client_port = FraudPreventionHeaderBuilderFactory.get_remote_port_as_string()
+        return FraudPreventionHeaderBuilder(
+            frappe.session.user, 
+            frappe.local.request.headers, 
+            frappe.local.request.cookies, 
+            frappe.local.request.remote_addr, 
+            client_port
+        )
+
+    @staticmethod
+    def get_remote_port_as_string():
+        """
+        Returns the remote port as a string.
+        This is used to set the client public port in fraud prevention headers.
+        """
+        return str(frappe.local.request.environ.get('REMOTE_PORT', '')) if frappe.local.request else ''

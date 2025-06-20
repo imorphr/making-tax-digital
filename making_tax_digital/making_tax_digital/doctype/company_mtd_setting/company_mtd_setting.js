@@ -3,6 +3,7 @@
 
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
+        add_test_custom_action(frm);
         toggle_box_setting_visibility(frm);
         get_required_boxes_and_prefill_box_setting_items(frm);
     }
@@ -53,10 +54,40 @@ function prefill_box_setting_items(frm, required_boxes) {
 }
 
 function convert_to_filter_object(filterStr, company, box) {
-    const filter = filterStr ? JSON.parse(filterStr) : {};
-    filter.company = company;
-    filter.box = box;
+    let filter = {}
+    try {
+        filter = filterStr ? JSON.parse(filterStr) : {};
+        filter.company = company;
+        filter.box = box;
+    } catch (e) {
+        frappe.msgprint(__('Invalid filter format in row.'));
+        console.error("Invalid JSON in filterStr:", filterStr);
+    }
     return filter;
 }
 
+function add_test_custom_action(frm) {
+    if (frm.is_new()) {
+        return;
+    }
+
+    frm.add_custom_button("Test MTD Connection", () => {
+        initiate_mtd_oauth_flow(frm);
+    });
+}
+
+function initiate_mtd_oauth_flow(frm) {
+    frappe.call({
+        method: "making_tax_digital.api.mtd.auth.initiate_mtd_oauth_flow",
+        args: {
+            company_name: frm.doc.company,
+            success_uri: '/mtd_test_api?company_name=' + frm.doc.company
+        },
+        callback: function (r) {
+            const authorizationUrl = r.message.authorization_url;
+            // Redirect the user to the authorization URL
+            window.location.href = authorizationUrl;
+        }
+    });
+}
 

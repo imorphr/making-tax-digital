@@ -6,7 +6,6 @@
  "engine": "InnoDB",
  "field_order": [
   "company",
-  "column_break_icnv",
   "mtd_connection",
   "box_setup_section",
   "box_settings"
@@ -29,10 +28,6 @@
    "reqd": 1
   },
   {
-   "fieldname": "column_break_icnv",
-   "fieldtype": "Column Break"
-  },
-  {
    "fieldname": "box_setup_section",
    "fieldtype": "Section Break",
    "label": "Box Setup"
@@ -48,7 +43,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-06-18 13:42:43.623966",
+ "modified": "2025-06-19 09:40:02.647832",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Company MTD Setting",

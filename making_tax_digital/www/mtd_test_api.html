@@ -1,0 +1,539 @@
+{% extends "templates/web.html" %}
+
+{% block script %}
+<script src="/assets/making_tax_digital/js/mtd_utils.js"></script>
+{% endblock %}
+
+{% block page_content %}
+<style>
+  .json-viewer {
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    padding: 1rem;
+    border-radius: 4px;
+    font-family: monospace;
+    overflow-x: auto;
+    white-space: pre;
+    min-height: 250px;
+  }
+
+  .json-viewer-input {
+    width: 100%;
+    min-height: 100px;
+    height: 180px;
+  }
+
+  .output-block {
+    height: 200px;
+  }
+
+  .validation-toggle {
+    cursor: pointer;
+    text-decoration: underline;
+    line-height: 1.5;
+    font-size: 1rem;
+    display: inline-block;
+    color: #007bff;
+  }
+
+  .validation-pane {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #2d2d2d;
+    color: #d4d4d4;
+    transform: translateY(100%);
+    transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+    z-index: 1050;
+    padding: 1rem;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .validation-pane.show {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .validation-close {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    cursor: pointer;
+    font-size: 20px;
+    color: #ccc;
+  }
+
+  .validation-close:hover {
+    color: #fff;
+  }
+
+  .validation-output-viewer {
+    max-height: 700px;
+  }
+
+  .progress-spinner {
+    width: 1.2rem;
+    height: 1.2rem;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
+  .api-spec-link a {
+    font-size: 0.7rem;
+    margin-left: 10px;
+  }
+
+  .section-header {
+    margin-top: 5px;
+  }
+</style>
+<div class="row">
+  <!-- Jinja variables -->
+  {% set tabs = [
+    ['say-hello', 'Say Hello To MTD'],
+    ['check-vat', 'Check VAT'],
+    ['get-vat-obligation', 'Get VAT Obligations'],
+    ['submit-return', 'Submit VAT Return'],
+    ['get-vat-return', 'Get VAT Return'],
+    ['get-vat-liabilities', 'Get VAT Liabilities'],
+    ['get-payments', 'Get Payments'],
+    ['get-penalties', 'Get Penalties'],
+    ['get-financial-details', 'Get Financial Details'],
+    ['get-customer-information', 'Get Customer Information']
+  ] %}
+  <!-- Sidebar -->
+  <div class="col-md-3">
+    <h5 id="company-name" class="mb-3"></h5>
+    <div class="list-group" id="sidebar-menu">
+      {% for tab_id, label in tabs %}
+      <a href="javascript:void(0)" class="list-group-item" data-target="tab-{{ tab_id }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="col-md-9">
+    {% for tab_id, label in tabs %}
+    <div id="tab-{{ tab_id }}" class="tab-section" style="display: none;">
+
+      <div class="row ml-1">
+        <h5>{{ label }}</h5>
+        <!----Specification---->
+        <div class="api-spec-link">
+          <a href="https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api" target="_blank"
+            class="btn btn-sm btn-outline-info">HMRC VAT Api Documentation ↗</a>
+        </div>
+      </div>
+
+      <hr class="section-header" />
+
+      <!----Custom Input Section- START ---->
+      {% if tab_id == "check-vat" %}
+      <div class="mb-3">
+        <label for="lookup-target-vrn-input" class="form-label">Target VRN <span style="color: red">*</span></label>
+        <input type="text" class="form-control mb-2" id="lookup-target-vrn-input" value="553557881">
+
+        <label for="lookup-requester-vrn-input" class="form-label">Requester VRN</label>
+        <input type="text" class="form-control mb-2" id="lookup-requester-vrn-input">
+
+        <small class="form-text text-muted">
+          <em>
+            For testing, use VRN numbers from
+            <a href="https://github.com/hmrc/vat-registered-companies-api/blob/main/public/api/conf/2.0/test-data/vrn.csv"
+              target="_blank" rel="noopener noreferrer">
+              this list on GitHub
+            </a>.
+          </em>
+        </small>
+      </div>
+      {% endif %}
+
+      {% if tab_id == "get-vat-obligation" %}
+      <div class="mb-3">
+        <label for="obligations-from-date" class="form-label">From Date</label>
+        <input type="date" class="form-control mb-2" id="obligations-from-date">
+
+        <label for="obligations-to-date" class="form-label">To Date</label>
+        <input type="date" class="form-control mb-3" id="obligations-to-date">
+
+        <label for="obligations-status" class="form-label">Status</label>
+        <select class="form-select ml-2" id="obligations-status">
+          <option value="">All</option>
+          <option value="O">Open</option>
+          <option value="F">Fulfilled</option>
+        </select>
+      </div>
+      {% endif %}
+
+      {% if tab_id == "submit-return" %}
+      <div class="mb-3">
+        <label for="submit-return-data" class="form-label">Return Data <span style="color: red">*</span></label>
+        <div class="d-flex">
+          <textarea id="submit-return-data" class="json-viewer json-viewer-input" name="json" rows="10" cols="50"
+            placeholder='{"key": "value"}'>
+            {
+              "periodKey": "A004",
+              "vatDueSales": 105.5,
+              "vatDueAcquisitions": -100.45,
+              "totalVatDue": 5.05,
+              "vatReclaimedCurrPeriod": 105.15,
+              "netVatDue": 100.1,
+              "totalValueSalesExVAT": 300,
+              "totalValuePurchasesExVAT": 300,
+              "totalValueGoodsSuppliedExVAT": 3000,
+              "totalAcquisitionsExVAT": 3000,
+              "finalised": true
+            }
+          </textarea>
+        </div>
+      </div>
+      {% endif %}
+      {% if tab_id == "get-vat-return" %}
+      <div class="mb-3">
+        <label for="vat-period-key-input" class="form-label">Period Key <span style="color: red">*</span></label>
+        <input type="text" class="form-control mb-2" id="vat-period-key-input" value="A002">
+      </div>
+      {% endif %}
+      {% if tab_id == "get-vat-liabilities" %}
+      <div class="mb-3">
+        <label for="liabilities-from-date" class="form-label">From Date <span style="color: red">*</span></label>
+        <input type="date" class="form-control mb-2" id="liabilities-from-date">
+
+        <label for="liabilities-to-date" class="form-label">To Date <span style="color: red">*</span></label>
+        <input type="date" class="form-control mb-3" id="liabilities-to-date">
+      </div>
+      {% endif %}
+
+      {% if tab_id == "get-payments" %}
+      <div class="mb-3">
+        <label for="payments-from-date" class="form-label">From Date <span style="color: red">*</span></label>
+        <input type="date" class="form-control mb-2" id="payments-from-date">
+
+        <label for="payments-to-date" class="form-label">To Date <span style="color: red">*</span></label>
+        <input type="date" class="form-control mb-3" id="payments-to-date">
+      </div>
+      {% endif %}
+      {% if tab_id == "get-financial-details" %}
+      <div class="mb-3">
+        <label for="penalty-charge-reference" class="form-label">Penalty Charge Reference <span
+            style="color: red">*</span></label>
+        <input type="text" class="form-control mb-2" id="penalty-charge-reference" value="XP123456789012">
+      </div>
+      {% endif %}
+
+      <div class="mb-3 gov-test-scenario-wrapper"></div>
+
+      <!----Custom Input Section- END ---->
+
+      <div class="d-flex align-items-center mb-3">
+        <button class="btn btn-primary test-btn" data-api="{{ tab_id }}">Test</button>
+        <div class="spinner-border text-success ms-2 d-none test-spinner progress-spinner" role="status"
+          aria-hidden="true"></div>
+      </div>
+      <br />
+      <label>Output</label>
+      <div class="json-viewer output-block"></div>
+      <div class="d-inline-flex align-items-center gap-2 mt-3">
+        <span class="validation-toggle" data-pane-id="validation-{{ tab_id }}">Fraud Prevention Header Validation
+          Feedback From HMRC</span>
+        <div class="spinner-border text-success ms-2 d-none validation-spinner progress-spinner" role="status"
+          aria-hidden="true"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div id="validation-overlay-pane" class="validation-pane">
+  <div class="mb-2">
+    <span class="validation-close" data-pane-id="validation-overlay-pane">&times;</span>
+    <strong>Validation Feedback</strong>
+    <div class="spinner-border text-success ms-2 d-none validation-overlay-spinner progress-spinner" role="status"
+      aria-hidden="true"></div>
+  </div>
+  <div id="validation-output" class="json-viewer validation-output-viewer"></div>
+</div>
+<script>
+  class VATApiClient {
+    static BASE_PATH = "/api/method/making_tax_digital.api.mtd.vat";
+
+    constructor(companyName) {
+      this.companyName = companyName;
+
+      this.apiMap = {
+        "say-hello": { url: "say_hello_to_hmrc" },
+        "check-vat": { url: "lookup_number" },
+        "get-vat-obligation": {
+          url: "fetch_obligations",
+          govTestScenarios: ["QUARTERLY_NONE_MET", "QUARTERLY_ONE_MET", "QUARTERLY_TWO_MET", "QUARTERLY_THREE_MET",
+            "QUARTERLY_FOUR_MET", "MONTHLY_NONE_MET", "MONTHLY_ONE_MET", "MONTHLY_TWO_MET",
+            "MONTHLY_THREE_MET", "MONTHLY_OBS_03_OPEN", "MONTHLY_OBS_12_FULFILLED", "QUARTERLY_OBS_03_OPEN",
+            "QUARTERLY_OBS_04_FULFILLED", "MULTIPLE_OPEN_MONTHLY", "MULTIPLE_OPEN_QUARTERLY", "OBS_SPANS_MULTIPLE_YEARS",
+            "INSOLVENT_TRADER", "NOT_FOUND"]
+        },
+        "submit-return": {
+          url: "submit_return",
+          govTestScenarios: ["INVALID_VRN", "INVALID_PERIODKEY", "INVALID_PAYLOAD",
+            "DUPLICATE_SUBMISSION", "TAX_PERIOD_NOT_ENDED", "INSOLVENT_TRADER"
+          ]
+        },
+        "get-vat-return": {
+          url: "fetch_return",
+          govTestScenarios: ["DATE_RANGE_TOO_LARGE", "INSOLVENT_TRADER"]
+        },
+        "get-vat-liabilities": {
+          url: "fetch_liabilities",
+          govTestScenarios: ["SINGLE_LIABILITY", "MULTIPLE_LIABILITIES", "SINGLE_LIABILITY_2018_19", "MULTIPLE_LIABILITIES_2018_19", "INSOLVENT_TRADER"]
+        },
+        "get-payments": {
+          url: "fetch_payments",
+          govTestScenarios: ["SINGLE_PAYMENT", "MULTIPLE_PAYMENTS", "SINGLE_PAYMENT_2018_19", "MULTIPLE_PAYMENTS_2018_19", "INSOLVENT_TRADER"]
+        },
+        "get-penalties": {
+          url: "fetch_penalties",
+          govTestScenarios: ["NO_PENALTIES", "LATE_SUBMISSION", "LATE_PAYMENT",
+            "MULTIPLE_PENALTIES", "MULTIPLE_LATE_PAYMENT_PENALTIES", "MULTIPLE_LATE_SUBMISSION_PENALTIES",
+            "MULTIPLE_INACTIVE_LATE_SUBMISSION_PENALTIES", "THRESHOLD_LATE_SUBMISSION_PENALTIES",
+            "CHARGE_LATE_SUBMISSION_PENALTIES"]
+        },
+        "get-financial-details": { url: "fetch_penalty_financial_details" },
+        "get-customer-information": {
+          url: "fetch_customer_information",
+          govTestScenarios: ["CUSTOMER_INFO_NOT_FOUND", "NO_EFFECTREGISTRATIONDATE", "NO_FLATRATESCHEME", "NO_EFFECTREGISTRATIONDATE_NO_FRS"]
+        }
+      };
+    }
+
+    getApiUrl(apiKey) {
+      const entry = this.apiMap[apiKey];
+      if (!entry?.url) {
+        throw new Error(`Invalid API key or missing URL for: ${apiKey}`);
+      }
+      return `${VATApiClient.BASE_PATH}.${entry.url}`;
+    }
+
+    getRequestBody(apiKey) {
+      const defaultBody = { company_name: this.companyName };
+
+      switch (apiKey) {
+        case "check-vat":
+          return {
+            ...defaultBody,
+            target_vat_number: document.getElementById("lookup-target-vrn-input")?.value,
+            requester_vat_numer: document.getElementById("lookup-requester-vrn-input")?.value
+          };
+
+        case "get-vat-obligation":
+          const from = document.getElementById("obligations-from-date")?.value;
+          const to = document.getElementById("obligations-to-date")?.value;
+          const status = document.getElementById("obligations-status")?.value;
+          const body = { ...defaultBody }
+          if (from) body.from_date = from;  //value is in form of yyy-MM-DD
+          if (to) body.to_date = to;        //value is in form of yyy-MM-DD
+          if (status) body.status = status;
+          return body;
+
+        case "submit-return":
+          const return_data = JSON.parse(document.getElementById("submit-return-data").value)
+          return {
+            ...defaultBody,
+            return_data: return_data
+          };
+
+        case "get-vat-return":
+          return {
+            ...defaultBody,
+            period_key: document.getElementById("vat-period-key-input").value
+          };
+
+        case "get-vat-liabilities":
+          return {
+            ...defaultBody,
+            from_date: document.getElementById("liabilities-from-date")?.value,
+            to_date: document.getElementById("liabilities-to-date")?.value
+          };
+        case "get-payments":
+          return {
+            ...defaultBody,
+            from_date: document.getElementById("payments-from-date")?.value,
+            to_date: document.getElementById("payments-to-date")?.value
+          };
+
+        case "get-financial-details":
+          return {
+            ...defaultBody,
+            penalty_charge_reference: document.getElementById("penalty-charge-reference")?.value
+          };
+
+        default:
+          return defaultBody;
+      }
+    }
+
+    getHeaders(apiKey) {
+      const utcOffsetFormat = MTDUtils.getLocalTimezoneOffset();
+
+      let deviceId = MTDUtils.getCookie("ERPNext-MTD-Gov-Client-Device-Id");
+      if (!deviceId) {
+        deviceId = MTDUtils.generateUUID();
+        MTDUtils.setCookie("ERPNext-MTD-Gov-Client-Device-Id", deviceId);
+      }
+
+      const headers = {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'X-Frappe-CSRF-Token': frappe.csrf_token,
+        'ERPNext-MTD-Gov-Client-Browser-JS-User-Agent': window.navigator.userAgent,
+        'ERPNext-MTD-Gov-Client-Screens': `width=${window.screen.width}&height=${window.screen.height}&scaling-factor=${window.devicePixelRatio}&colour-depth=${window.screen.colorDepth}`,
+        'ERPNext-MTD-Gov-Client-Timezone': utcOffsetFormat,
+        'ERPNext-MTD-Gov-Client-Window-Size': `width=${window.innerWidth}&height=${window.innerHeight}`
+      };
+
+      const scenarioSelect = document.querySelector(`#tab-${apiKey} select.gov-test-scenario`);
+      if (scenarioSelect) {
+        const selected = scenarioSelect.value;
+        if (selected) {
+          headers["Gov-Test-Scenario"] = selected;
+        }
+      }
+
+      return headers;
+    }
+
+    async call(apiKey) {
+      const url = this.getApiUrl(apiKey);
+      const headers = this.getHeaders(apiKey);
+      const body = this.getRequestBody(apiKey);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body)
+      });
+
+      return await res.json();
+    }
+  }
+
+  // ========== Now simplify event handlers ==========
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const companyName = new URLSearchParams(window.location.search).get('company_name');
+    if (!companyName) {
+      alert("Missing company_name in URL");
+      return;
+    }
+
+    document.getElementById('company-name').textContent = companyName;
+    const apiClient = new VATApiClient(companyName);
+
+    document.querySelectorAll('.test-btn').forEach(button => {
+      button.addEventListener('click', async function () {
+        const apiKey = this.dataset.api;
+        const parent = this.closest('.tab-section');
+        const outputBlock = parent.querySelector('.output-block');
+        const spinner = parent.querySelector('.test-spinner');
+
+        if (apiKey === "go-to-tax-report") {
+          window.location.href = `/app/query-report/Tax%20Ledger?company=${companyName}`;
+          return;
+        }
+
+        outputBlock.textContent = "Loading...";
+        spinner.classList.remove('d-none'); // Show spinner
+        try {
+          const data = await apiClient.call(apiKey);
+          outputBlock.textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (err) {
+          outputBlock.textContent = 'Error: ' + err.message;
+        } finally {
+          spinner.classList.add('d-none'); // Hide spinner
+        }
+      });
+    });
+
+    document.querySelectorAll('.validation-toggle').forEach(toggle => {
+      toggle.addEventListener('click', async function () {
+        const pane = document.getElementById('validation-overlay-pane');
+        const validationOutput = document.getElementById('validation-output');
+        const spinner = this.parentElement.querySelector('.validation-spinner');
+        const overlaySpinner = document.querySelector('.validation-overlay-spinner');
+        pane.classList.add('show');
+        validationOutput.textContent = "Loading...";
+        spinner.classList.remove('d-none'); // show spinner
+        overlaySpinner.classList.remove('d-none'); // show spinner inside overlay too
+
+        try {
+          const res = await fetch('/api/method/making_tax_digital.api.mtd.vat.get_fraud_prevention_header_feedback', {
+            method: 'POST',
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'X-Frappe-CSRF-Token': frappe.csrf_token,
+            },
+            body: JSON.stringify({ company_name: companyName })
+          });
+
+          const data = await res.json();
+          validationOutput.textContent = JSON.stringify(data.message || data, null, 2);
+        } catch (error) {
+          validationOutput.textContent = 'Error: ' + error.message;
+        } finally {
+          spinner.classList.add('d-none'); // hide spinner
+          overlaySpinner.classList.add('d-none'); // hide spinner inside overlay
+        }
+      });
+    });
+
+    document.querySelectorAll('.validation-close').forEach(btn => {
+      btn.addEventListener('click', function () {
+        document.getElementById('validation-overlay-pane').classList.remove('show');
+      });
+    });
+
+    document.querySelectorAll('.tab-section').forEach(section => {
+      const wrapper = section.querySelector('.gov-test-scenario-wrapper');
+      if (!wrapper) return;
+      apiKey = section.id.replace('tab-', '');
+      const scenarios = apiClient.apiMap[apiKey]?.govTestScenarios;
+      if (scenarios && scenarios.length > 0) {
+        const select = document.createElement("select");
+        select.className = "form-select gov-test-scenario ml-2";
+        const defaultOption = new Option("Default (No Scenario)", "");
+        select.appendChild(defaultOption);
+        scenarios.forEach(scenario => {
+          const option = new Option(scenario, scenario);
+          select.appendChild(option);
+        })
+
+        const label = document.createElement("label");
+        label.className = "form-label";
+        label.textContent = "HMRC Test Scenario";
+
+        wrapper.appendChild(label);
+        wrapper.appendChild(select);
+      }
+    });
+
+    // Sidebar nav logic
+    const menuItems = document.querySelectorAll('#sidebar-menu .list-group-item');
+    const sections = document.querySelectorAll('.tab-section');
+
+    function activateTab(id) {
+      sections.forEach(section => {
+        section.style.display = section.id === id ? 'block' : 'none';
+      });
+      menuItems.forEach(item => {
+        item.classList.toggle('active', item.dataset.target === id);
+      });
+    }
+
+    if (menuItems.length) activateTab(menuItems[0].dataset.target);
+    menuItems.forEach(item => item.addEventListener('click', () => activateTab(item.dataset.target)));
+  });
+</script>
+{% endblock %}
