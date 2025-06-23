@@ -317,7 +317,7 @@
     }
 
     getRequestBody(apiKey) {
-      const defaultBody = { company_name: this.companyName };
+      const defaultBody = { company_name: this.companyName, run_in_hmrc_sandbox: true };
 
       switch (apiKey) {
         case "check-vat":
@@ -408,7 +408,7 @@
       const url = this.getApiUrl(apiKey);
       const headers = this.getHeaders(apiKey);
       const body = this.getRequestBody(apiKey);
-
+      // Note: frappe.call is not allowing to pass additional headers so using fetch directly
       const res = await fetch(url, {
         method: 'POST',
         headers,
@@ -468,18 +468,16 @@
         overlaySpinner.classList.remove('d-none'); // show spinner inside overlay too
 
         try {
-          const res = await fetch('/api/method/making_tax_digital.api.mtd.vat.get_fraud_prevention_header_feedback', {
-            method: 'POST',
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              'X-Frappe-CSRF-Token': frappe.csrf_token,
+          await frappe.call({
+            method: "making_tax_digital.api.mtd.vat.get_fraud_prevention_header_feedback",
+            args: { company_name: companyName, run_in_hmrc_sandbox: true },
+            callback: function (response) {
+              validationOutput.textContent = JSON.stringify(response.message, null, 2);
             },
-            body: JSON.stringify({ company_name: companyName })
+            error: function (error) {
+              validationOutput.textContent = 'Error: ' + error.message;
+            }
           });
-
-          const data = await res.json();
-          validationOutput.textContent = JSON.stringify(data.message || data, null, 2);
         } catch (error) {
           validationOutput.textContent = 'Error: ' + error.message;
         } finally {
