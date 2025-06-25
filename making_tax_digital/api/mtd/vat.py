@@ -1,6 +1,6 @@
 import frappe
 from making_tax_digital.api.mtd.http_client import HTTPClient
-from making_tax_digital.api.mtd.utils import Utils
+from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.hmrc_config import HMRCConfigFactory
 
 # Whitelisted wrappers
@@ -75,7 +75,7 @@ class HMRCVATClient:
         
         self.company_name = company_name
         self.vrn = self.company.tax_id
-        self.run_in_hmrc_sandbox = Utils.to_bool(run_in_hmrc_sandbox)
+        self.run_in_hmrc_sandbox = to_bool(run_in_hmrc_sandbox)
         self.http_client = HTTPClient(company_name)
         self.init_hmrc_config()
         
@@ -109,7 +109,7 @@ class HMRCVATClient:
     def say_hello(self):
         self.ensure_running_in_hmrc_sandbox()
         url = self.get_endpoint_uri(self.END_POINT_HELLO)
-        return self.http_client.call_get(url)
+        return self.http_client.get(url)
 
     def lookup(self, target_vat_number=None, requester_vat_numer=None):
         if not target_vat_number:
@@ -118,7 +118,7 @@ class HMRCVATClient:
             url = self.get_endpoint_uri(self.END_POINT_VAT_LOOKUP_WITH_REQUESTER.format(target_vrn=target_vat_number, requester_vrn=requester_vat_numer))
         else:
             url = self.get_endpoint_uri(self.END_POINT_VAT_LOOKUP.format(target_vrn=target_vat_number))
-        return self.http_client.call_get(url, version="2.0")
+        return self.http_client.get(url, version="2.0")
 
     def fetch_obligations(self, from_date=None, to_date=None, status=None):
         if status:
@@ -132,7 +132,7 @@ class HMRCVATClient:
         url = self.get_endpoint_uri(self.END_POINT_FETCH_OBLIGATIONS.format(vrn=self.vrn))
         extra = {"status": status} if status else None
         query_params = self.build_date_query_params(from_date, to_date, extra)
-        return self.http_client.call_get(url, params=query_params)
+        return self.http_client.get(url, params=query_params)
 
     # TODO: HMRC needs that money values should have at most 2 decimal points. So how can we ensure that?
     # TODO: Handle case for 2 zeroed decimal places too for keys like totalValueSalesExVAT, totalValuePurchasesExVAT
@@ -162,13 +162,13 @@ class HMRCVATClient:
                 raise TypeError(f"Invalid type for '{key}': expected {expected_type}, got {type(value)}")
 
         url = self.get_endpoint_uri(self.END_POINT_SUBMIT_VAT_RETURN.format(vrn=self.vrn))
-        return self.http_client.call_post(url, return_data)
+        return self.http_client.post(url, return_data)
 
     def fetch_tax_return(self, period_key):
         if not period_key:
             raise ValueError("Period key is required to fetch the VAT return.")
         url = self.get_endpoint_uri(self.END_POINT_FETCH_VAT_RETURN.format(vrn=self.vrn, period_key=period_key))
-        return self.http_client.call_get(url)
+        return self.http_client.get(url)
 
     def fetch_liabilities(self, from_date, to_date):
         if not from_date or not to_date:
@@ -176,7 +176,7 @@ class HMRCVATClient:
         
         url = self.get_endpoint_uri(self.END_POINT_FETCH_LIABILITIES.format(vrn=self.vrn))
         query_params = self.build_date_query_params(from_date, to_date)
-        return self.http_client.call_get(url, params=query_params)
+        return self.http_client.get(url, params=query_params)
 
     def fetch_payments(self, from_date, to_date):
         if not from_date or not to_date:
@@ -184,26 +184,26 @@ class HMRCVATClient:
         
         url = self.get_endpoint_uri(self.END_POINT_FETCH_PAYMENTS.format(vrn=self.vrn))
         query_params = self.build_date_query_params(from_date, to_date)
-        return self.http_client.call_get(url, params=query_params)
+        return self.http_client.get(url, params=query_params)
 
     def fetch_penalties(self):
         url = self.get_endpoint_uri(self.END_POINT_FETCH_PENALTIES.format(vrn=self.vrn))
-        return self.http_client.call_get(url)
+        return self.http_client.get(url)
 
     def fetch_penalty_financial_details(self, penalty_charge_reference):
         if not penalty_charge_reference:
             raise ValueError("Penalty charge reference is required to fetch penalty financial details.")
         url = self.get_endpoint_uri(self.END_POINT_FETCH_PENALTY_DETAILS.format(vrn=self.vrn, penalty_charge_reference=penalty_charge_reference))
-        return self.http_client.call_get(url)
+        return self.http_client.get(url)
     
     def fetch_customer_information(self):
         url = self.get_endpoint_uri(self.END_POINT_FETCH_VAT_CUSTOMER_INFORMATION.format(vrn=self.vrn))
-        return self.http_client.call_get(url)
+        return self.http_client.get(url)
     
     def get_fraud_prevention_header_feedback(self):
         self.ensure_running_in_hmrc_sandbox()
         url = self.get_endpoint_uri(self.END_POINT_SANDBOX_HEADER_FEEDBACK)
-        return self.http_client.call_get(url, include_fraud_prevention_headers=False)
+        return self.http_client.get(url, include_fraud_prevention_headers=False)
     
     def build_date_query_params(self, from_date=None, to_date=None, extra_params=None):
         params = {}

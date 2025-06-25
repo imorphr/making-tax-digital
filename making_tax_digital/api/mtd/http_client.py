@@ -33,25 +33,15 @@ class HTTPClient:
             headers.update(gov_test_scenario_header)
         return headers
     
-    def call_get(self, url, version="1.0", params=None, include_fraud_prevention_headers=True):
+    def get(self, url, version="1.0", params=None, include_fraud_prevention_headers=True):
         headers = self.get_headers(version, include_fraud_prevention_headers)
-        
-        # print(f"@@@@@@@@@@@@@ GET url: {url}")
-        # print("Headers:", headers)
-        # print("Params:", params)
-
         response = requests.get(url, headers=headers, params=params)
         if response.status_code in [200, 201]:
             return response.json()
         self._raise_hmrc_api_error(response)
 
-    def call_post(self, url, data, version="1.0", params=None, include_fraud_prevention_headers=True):
+    def post(self, url, data, version="1.0", params=None, include_fraud_prevention_headers=True):
         headers = self.get_headers(version, include_fraud_prevention_headers)
-
-        # print(f"@@@@@@@@@@@@@ POST url: {url}")
-        # print("Headers:", headers)
-        # print("Params:", params)
-
         response = requests.post(url, json=data, headers=headers, params=params)
         if response.status_code in [200, 201]:
             return response.json()
