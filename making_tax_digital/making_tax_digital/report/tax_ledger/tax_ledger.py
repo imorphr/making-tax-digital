@@ -4,6 +4,7 @@
 # import frappe
 
 import frappe
+from frappe.utils import flt
 from frappe import _
 from frappe.query_builder import Criterion
 
@@ -157,8 +158,6 @@ def get_columns(filter):
 	return columns
 
 #TODO: Add check for iscancelled flag
-#TODO: Allow partial filters
-#TODO: Add Subtotals. We should only consider GL Amount (Ask Vimal??)
 def get_result(filters):
 
 	# ⚠️ PERFORMANCE / ACCURACY / TESTING NOTES:
@@ -260,10 +259,11 @@ def populate_item_tax_details_using_tax_template_rate(data):
 			row["tax_rate"] = tax_rate
 
 			if tax_rate is not None:
-				row["tax_amount"] = row.get("amount", 0) * (tax_rate / 100.0) if row.get("amount") else None  #TODO: Rounding of amount??
+				tax_amount = flt(row.get("amount")) * (flt(tax_rate) / 100.0) if row.get("amount") else None
+				tax_amount = flt(tax_amount, 2)  # Rounding to 2 decimal places
+				row["tax_amount"] = tax_amount
 		except Exception as e:
-			# TODO: log malformed JSON
-			pass
+			get_logger().error("Error while calculating tax for gl entry: {0}, vaoucher no: {1}\nError: {2}".format(row.get("name"), row.get("voucher_no"), frappe.get_traceback()))
 
 def calculate_total(data):
 	seen_gl_entries = set()
@@ -275,10 +275,9 @@ def calculate_total(data):
 				seen_gl_entries.add(gl_entry_id)
 				credit = row.get("credit") or 0.0
 				debit = row.get("debit") or 0.0
-				total += (credit - debit)  # TODO: Is this ok for all the boxes?
+				total += (credit - debit)  # TODO: Is this ok for all the boxes, for sales VAT as well as purchase VAT?
 
-	return total
-
+	total = flt(total, 2)  # Using flt at the end to do rounding only once at the end
 
 def get_conditions(filters):
 	conditions = []
@@ -323,6 +322,9 @@ def get_accounts_with_children(accounts):
 		conditions.append((doctype.lft >= account.lft) & (doctype.rgt <= account.rgt))
 
 	return frappe.qb.from_(doctype).select(doctype.name).where(Criterion.any(conditions)).run(pluck=True)
+
+def get_logger():
+	return frappe.logger("tax_report")
 
 # # This method populate item level tax from item_wise_tax_detail field of tabSales Taxes and Charges or tabPurchase Taxes and Charges
 # # It parses json present in item_wise_tax_detail field and populates tax_rate and tax_amount for each row.
@@ -391,17 +393,17 @@ def get_accounts_with_children(accounts):
 # 				tax_rate = None
 # 				if tax_data and isinstance(tax_data, list):
 # 					if len(tax_data) == 2:
-# 						tax_rate = float(tax_data[0])
+# 						tax_rate = flt(tax_data[0])
 # 				else:
-# 					tax_rate = float(tax_data)
+# 					tax_rate = flt(tax_data)
 
 # 				if tax_rate is not None:
 # 					row["tax_rate"] = tax_rate
-# 					# tax_amount is calculated here instead of directly using float(tax_data[1]) because the same item can appear multiple times in the invoice.
+# 					# tax_amount is calculated here instead of directly using flt(tax_data[1]) because the same item can appear multiple times in the invoice.
 # 					# In such cases, tax_data[1] represents the total tax for all occurrences of that item (e.g., for quantities with amounts 100 and 200, it gives tax based on 300).
 # 					# However, we need to compute tax_amount for each row individually based on its own amount.
 # 					# For example, if "Note Book" appears twice with amounts 100 and 200, we should calculate tax separately for each line, not on the combined 300.
-# 					row["tax_amount"] = row.get("amount", 0) * (tax_rate / 100.0) if row.get("amount") else None  #TODO: Rounding of amount??
+# 					row["tax_amount"] = flt(row.get("amount")) * (flt(tax_rate) / 100.0) if row.get("amount") else None
 # 			except Exception as e:
 # 				# TODO: log malformed JSON
 # 				pass
