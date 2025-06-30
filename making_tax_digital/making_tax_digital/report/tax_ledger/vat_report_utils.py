@@ -3,9 +3,15 @@ from frappe import _
 import frappe
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_boxes
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import VATBoxes, get_required_box_values
 
 def get_columns_for_box_setting_report(filter):
+	return get_columns(filter)
+
+def get_columns_for_vat_return_report(filter):
+	return get_columns(filter)
+
+def get_columns(filter):
 	columns = [
 		{
 			"label": _("Box"),
@@ -145,7 +151,7 @@ def get_columns_for_box_setting_report(filter):
 	]
 	return columns
 
-def get_vat_return_data(filters):
+def get_vat_return_data_and_summary(filters):
 	company = filters.get("company")
 	if not company:
 		return None
@@ -154,15 +160,15 @@ def get_vat_return_data(filters):
 	to_Date = filters.get("to_date")
 	if not from_Date or not to_Date:
 		frappe.throw(_("From Date and To Date are required to generate VAT return data."))
-	data = []
-	summary = []
-	boxes = get_required_boxes()
+	data = {}
+	summary = {}
+	boxes = get_required_box_values()
 	filtered_box = filters.get("box")
 	box_settings = get_box_filter_settings(company)
 	for box in boxes:
 		if filtered_box != "All" and box != filtered_box:
 			continue
-		setting = next((s for s in box_settings if s.box == box), None)
+		setting = box_settings.get(box)
 		if not setting:
 			frappe.throw(_("Box setting not found for box: {0}").format(box))
 		filter = setting.filter
@@ -174,21 +180,22 @@ def get_vat_return_data(filters):
 			"to_date": to_Date
 		})
 		box_data = get_data(box, filter)
-		data.extend(box_data or [])
+		data[box] = box_data
 		box_summary = get_summary(box, box_data)
-		summary.extend(box_summary or [])
+		summary[box] = box_summary
+	
+	if filtered_box == "All":
+		summary[VATBoxes.BOX_3.value] = get_summary_for_calculated_box_3(summary)
+		summary[VATBoxes.BOX_5.value] = get_summary_for_calculated_box_5(summary)
 	return { "data": data, "summary": summary }
-
-
-
 
 def get_box_filter_settings(company):
 	if not company:
 		return None
 
 	doc = frappe.get_doc("Company MTD Setting", company)
-	box_settings = doc.box_settings if doc else []
-	return box_settings
+	doc.validate()
+	return doc.get_box_settings_as_dictionary()
 
 def get_data(box, filters):
 	if not filters or not filters.get("company") or not box:
@@ -200,15 +207,34 @@ def get_data(box, filters):
 
 def get_summary(box, data):
 	total = calculate_total(data)
-	summary = [
-		{
-			"label": f"{box} " + _("Total"),
+	return {
+			"label": f"{box}",
 			"value": total,
 			"datatype": "Currency",
  			"currency": "GBP"
-		}
-	]
-	return summary
+		}	
+
+def get_summary_for_calculated_box_3(summary):
+	box_1_summary = summary.get(VATBoxes.BOX_1.value)
+	box_2_summary = summary.get(VATBoxes.BOX_2.value)
+	total = box_1_summary.get("value", 0.0) + box_2_summary.get("value", 0.0)
+	return {
+			"label": f"{VATBoxes.BOX_3.value}",
+			"value": total,
+			"datatype": "Currency",
+ 			"currency": "GBP"
+		}	
+	
+def get_summary_for_calculated_box_5(summary):
+	box_3_summary = summary.get(VATBoxes.BOX_3.value)
+	box_4_summary = summary.get(VATBoxes.BOX_4.value)
+	total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)
+	return {
+			"label": f"{VATBoxes.BOX_5.value}",
+			"value": total,
+			"datatype": "Currency",
+ 			"currency": "GBP"
+		}	
 
 # This method populate item level tax by taking rate from item level or invoice level tax template rate.
 # Item level tax template rate is given precedence over invoice level tax template rate.
