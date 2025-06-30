@@ -19,6 +19,11 @@ def get_columns(filter):
 			"fieldtype": "Data",
 			"width": 80
 		},
+		# {	"label": "Parent Box",
+		# 	"fieldname": "parent_box",
+		# 	"fieldtype": "Data",
+		# 	"hidden": 1
+		# },
 		{
 			"label": _("ID"),
 			"fieldname": "name",
@@ -160,7 +165,8 @@ def get_vat_return_data_and_summary(filters):
 	to_Date = filters.get("to_date")
 	if not from_Date or not to_Date:
 		frappe.throw(_("From Date and To Date are required to generate VAT return data."))
-	data = {}
+	# data = {}
+	tree_rows = []
 	summary = {}
 	boxes = get_required_box_values()
 	filtered_box = filters.get("box")
@@ -180,14 +186,25 @@ def get_vat_return_data_and_summary(filters):
 			"to_date": to_Date
 		})
 		box_data = get_data(box, filter)
-		data[box] = box_data
+		tree_rows.append({
+            "box": box,
+            "is_group": 1,
+            "indent": 0,
+        })
+		for d in box_data:
+			row = d.copy()
+			row["parent_box"] = box  # important!
+			row["indent"] = 1
+			row["is_group"] = 0
+			tree_rows.append(row)
+
 		box_summary = get_summary(box, box_data)
 		summary[box] = box_summary
 	
 	if filtered_box == "All":
 		summary[VATBoxes.BOX_3.value] = get_summary_for_calculated_box_3(summary)
 		summary[VATBoxes.BOX_5.value] = get_summary_for_calculated_box_5(summary)
-	return { "data": data, "summary": summary }
+	return { "data": tree_rows, "summary": summary }
 
 def get_box_filter_settings(company):
 	if not company:

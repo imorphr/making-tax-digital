@@ -2,6 +2,19 @@
 // For license information, please see license.txt
 
 frappe.query_reports["VAT Return"] = {
+	tree: true,
+    name_field: "box",
+    parent_field: "parent_box",
+    initial_depth: 1,
+    add_total_row: false, // optional: add your own subtotals if needed
+
+    formatter: function(value, row, column, data, default_formatter) {
+        value = default_formatter(value, row, column, data);
+        if (column.fieldname === "box" && data.indent !== undefined) {
+            value = `<span style="padding-left: ${data.indent * 20}px">${value}</span>`;
+        }
+        return value;
+    },
 	"filters": [
 		{
 			fieldname: "from_date",
