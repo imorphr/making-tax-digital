@@ -45,6 +45,12 @@ class CompanyMTDSetting(Document):
                 f"Missing VAT Box Filters for box numbers: {', '.join(sorted(missing))}"
             )
 
+		for row in self.box_settings:
+			if not row.box:
+				frappe.throw("Box number is required for each box setting.")
+			if not row.filter:
+				frappe.throw(f"Filter is required for box number {row.box}.")
+
 	def get_box_settings_as_dictionary(self):
 		setting_list = self.box_settings if self.box_settings else []
 		result = {item.box: item for item in setting_list}

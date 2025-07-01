@@ -165,8 +165,8 @@ def get_vat_return_data_and_summary(filters):
 	to_Date = filters.get("to_date")
 	if not from_Date or not to_Date:
 		frappe.throw(_("From Date and To Date are required to generate VAT return data."))
-	# data = {}
-	tree_rows = []
+
+	data = []
 	summary = {}
 	boxes = get_required_box_values()
 	filtered_box = filters.get("box")
@@ -174,19 +174,14 @@ def get_vat_return_data_and_summary(filters):
 	for box in boxes:
 		if filtered_box != "All" and box != filtered_box:
 			continue
-		setting = box_settings.get(box)
-		if not setting:
-			frappe.throw(_("Box setting not found for box: {0}").format(box))
-		filter = setting.filter
-		if not filter:
-			frappe.throw(_("Filter not found for box: {0}").format(box))
+		filter = box_settings.get(box).filter
 		filter = json.loads(filter)
 		filter.update({
 			"from_date": from_Date,
 			"to_date": to_Date
 		})
 		box_data = get_data(box, filter)
-		tree_rows.append({
+		data.append({
             "box": box,
             "is_group": 1,
             "indent": 0,
@@ -196,7 +191,7 @@ def get_vat_return_data_and_summary(filters):
 			row["parent_box"] = box  # important!
 			row["indent"] = 1
 			row["is_group"] = 0
-			tree_rows.append(row)
+			data.append(row)
 
 		box_summary = get_summary(box, box_data)
 		summary[box] = box_summary
@@ -204,7 +199,7 @@ def get_vat_return_data_and_summary(filters):
 	if filtered_box == "All":
 		summary[VATBoxes.BOX_3.value] = get_summary_for_calculated_box_3(summary)
 		summary[VATBoxes.BOX_5.value] = get_summary_for_calculated_box_5(summary)
-	return { "data": tree_rows, "summary": summary }
+	return { "data": data, "summary": summary }
 
 def get_box_filter_settings(company):
 	if not company:
@@ -245,7 +240,7 @@ def get_summary_for_calculated_box_3(summary):
 def get_summary_for_calculated_box_5(summary):
 	box_3_summary = summary.get(VATBoxes.BOX_3.value)
 	box_4_summary = summary.get(VATBoxes.BOX_4.value)
-	total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)
+	total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)	#TODO: Is this correct? Should it be box_3 - box_4?
 	return {
 			"label": f"{VATBoxes.BOX_5.value}",
 			"value": total,
@@ -424,85 +419,3 @@ def calculate_total(data):
 
 def get_logger():
 	return frappe.logger("vat_report_utils")
-
-# # This method populate item level tax from item_wise_tax_detail field of tabSales Taxes and Charges or tabPurchase Taxes and Charges
-# # It parses json present in item_wise_tax_detail field and populates tax_rate and tax_amount for each row.
-# def get_gl_entries_and_child_invoice_items_with_tax_using_item_wise_tax_detail_field_json(filters):
-# 	query = f"""
-# 		SELECT
-# 			gle.name as name,
-# 			gle.posting_date as posting_date,
-# 			acc.account_type as account_type,
-# 			acc.root_type as root_type,
-# 			gle.account as account,
-# 			gle.debit as debit,
-# 			gle.credit as credit,
-# 			gle.company as company,
-# 			gle.voucher_type as voucher_type,
-# 			gle.voucher_subtype as voucher_subtype,
-# 			gle.voucher_no as voucher_no,
-# 			COALESCE(salinvo.taxes_and_charges, purinvo.taxes_and_charges) as taxes_and_charges,
-# 			COALESCE(salinvo.tax_category, purinvo.tax_category) as tax_category,
-
-# 			-- Item Details
-# 			COALESCE(salinvoitem.item_code, purinvoitem.item_code) as item_code,
-# 			COALESCE(salinvoitem.item_name, purinvoitem.item_name) as item_name,
-# 			COALESCE(salinvoitem.qty, purinvoitem.qty) as qty,
-# 			COALESCE(salinvoitem.rate, purinvoitem.rate) as rate,
-# 			COALESCE(salinvoitem.amount, purinvoitem.amount) as amount,
-# 			COALESCE(salinvoitem.item_tax_template, purinvoitem.item_tax_template) as item_tax_template,
-
-# 			-- Tax Detail (for parsing item-wise tax)
-# 			COALESCE(saltc.item_wise_tax_detail, purtc.item_wise_tax_detail) as item_wise_tax_detail
-
-# 		FROM `tabGL Entry` gle
-# 		INNER JOIN `tabAccount` acc ON	gle.account = acc.name
-
-# 		-- Sales Invoice Related Joins
-# 		LEFT JOIN `tabSales Invoice`  salinvo ON gle.voucher_type = 'Sales Invoice' AND gle.voucher_no = salinvo.name
-# 		LEFT JOIN `tabSales Invoice Item` salinvoitem ON salinvoitem.parent = salinvo.name AND salinvoitem.parentfield = 'items' AND salinvoitem.parenttype = 'Sales Invoice'
-# 		LEFT JOIN `tabSales Taxes and Charges` saltc ON saltc.parent = salinvo.name AND saltc.account_head = gle.account AND saltc.parentfield = 'taxes' AND saltc.parenttype = 'Sales Invoice'
-
-# 		-- Purchase Invoice Related Joins
-# 		LEFT JOIN `tabPurchase Invoice` purinvo ON gle.voucher_type = 'Purchase Invoice' AND gle.voucher_no = purinvo.name
-# 		LEFT JOIN `tabPurchase Invoice Item` purinvoitem ON purinvoitem.parent = purinvo.name AND purinvoitem.parentfield = 'items' AND purinvoitem.parenttype = 'Purchase Invoice'
-# 		LEFT JOIN `tabPurchase Taxes and Charges` purtc ON purtc.parent = purinvo.name AND purtc.account_head = gle.account AND purtc.parentfield = 'taxes' AND purtc.parenttype = 'Purchase Invoice'
-
-# 		WHERE 
-# 			gle.company=%(company)s {get_conditions(filters)}
-# 		"""
-	
-# 	data = frappe.db.sql(query, filters, as_dict=True)
-# 	populate_item_tax_details_using_item_wise_tax_detail_field_json(data)
-# 	return data
-
-# def populate_item_tax_details_using_item_wise_tax_detail_field_json(data):
-# 	for row in data:
-# 		row["tax_rate"] = None
-# 		row["tax_amount"] = None
-
-# 		item_code = row.get("item_code")
-# 		tax_json = row.get("item_wise_tax_detail")
-
-# 		if item_code and tax_json:
-# 			try:
-# 				tax_map = frappe.parse_json(tax_json)	# tax_map format: {"ITEM-001": [5.0, 10.0], "ITEM-002": [2.0, 8.0], ...}
-				
-# 				tax_data = tax_map.get(item_code)
-# 				tax_rate = None
-# 				if tax_data and isinstance(tax_data, list):
-# 					if len(tax_data) == 2:
-# 						tax_rate = flt(tax_data[0])
-# 				else:
-# 					tax_rate = flt(tax_data)
-
-# 				if tax_rate is not None:
-# 					row["tax_rate"] = tax_rate
-# 					# tax_amount is calculated here instead of directly using flt(tax_data[1]) because the same item can appear multiple times in the invoice.
-# 					# In such cases, tax_data[1] represents the total tax for all occurrences of that item (e.g., for quantities with amounts 100 and 200, it gives tax based on 300).
-# 					# However, we need to compute tax_amount for each row individually based on its own amount.
-# 					# For example, if "Note Book" appears twice with amounts 100 and 200, we should calculate tax separately for each line, not on the combined 300.
-# 					row["tax_amount"] = flt(row.get("amount")) * (flt(tax_rate) / 100.0) if row.get("amount") else None
-# 			except Exception as e:
-# 				# TODO: log malformed JSON
-# 				pass
