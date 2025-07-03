@@ -152,23 +152,23 @@ on_login = "making_tax_digital.login_handler.on_login"
 # Scheduled Tasks
 # ---------------
 
-# scheduler_events = {
-# 	"all": [
-# 		"making_tax_digital.tasks.all"
-# 	],
-# 	"daily": [
-# 		"making_tax_digital.tasks.daily"
-# 	],
-# 	"hourly": [
-# 		"making_tax_digital.tasks.hourly"
-# 	],
-# 	"weekly": [
-# 		"making_tax_digital.tasks.weekly"
-# 	],
-# 	"monthly": [
-# 		"making_tax_digital.tasks.monthly"
-# 	],
-# }
+scheduler_events = {
+	# "all": [
+	# 	"making_tax_digital.tasks.all"
+	# ],
+	"daily": [
+        "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations_for_all_companies"
+	],
+	# "hourly": [
+	# 	"making_tax_digital.tasks.hourly"
+	# ],
+	# "weekly": [
+	# 	"making_tax_digital.tasks.weekly"
+	# ],
+	# "monthly": [
+	# 	"making_tax_digital.tasks.monthly"
+	# ],
+}
 
 # Testing
 # -------

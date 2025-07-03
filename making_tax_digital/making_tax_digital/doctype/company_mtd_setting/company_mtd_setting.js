@@ -3,9 +3,10 @@
 
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
+        frappe.require('/assets/making_tax_digital/js/mtd_utils.js', () => {console.log("MTDUtils loaded...")});
         add_test_custom_action(frm);
         toggle_box_setting_visibility(frm);
-        get_required_boxes_and_prefill_box_setting_items(frm);
+        add_sync_obligations_action(frm);
     }
 });
 
@@ -24,33 +25,6 @@ frappe.ui.form.on("MTD Box Setting", {
 
 function toggle_box_setting_visibility(frm) {
     frm.toggle_display('box_settings', !frm.is_new());
-}
-
-function get_required_boxes_and_prefill_box_setting_items(frm) {
-    frappe.call({
-        method: "making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api.get_required_boxes",
-        callback: function (r) {
-            prefill_box_setting_items(frm, r.message);
-        }
-    });
-}
-
-function prefill_box_setting_items(frm, required_boxes) {
-    const existing_boxes = frm.doc.box_settings.map(row => row.box);
-    let added = false;
-
-    required_boxes.forEach(box => {
-        if (!existing_boxes.includes(box)) {
-            frm.add_child("box_settings", {
-                box: box
-            });
-            added = true;
-        }
-    });
-
-    if (added) {
-        frm.refresh_field("box_settings");
-    }
 }
 
 function convert_to_filter_object(filterStr, company, box) {
@@ -89,5 +63,25 @@ function initiate_mtd_oauth_flow(frm) {
             window.location.href = authorizationUrl;
         }
     });
+}
+
+function add_sync_obligations_action(frm) {
+    if (frm.is_new()) {
+        return;
+    }
+
+    frm.add_custom_button(__('Sync Now'), () => {
+        frappe.call({
+            method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligation_action_handler",
+            type: "POST",
+            args: {
+                "company": frm.doc.company
+            },
+            callback: function (r) {
+                frappe.msgprint("Data synced!!!!")
+            },
+            headers: window.making_tax_digital.MTDUtils.getMTDHeaders()
+        });
+    })
 }
 

@@ -6,6 +6,11 @@ from frappe.model.document import Document
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_boxes
 
 class CompanyMTDSetting(Document):
+	def before_validate(self):
+		# Populate only if not set and the document is new
+		if self.is_new() and not self.box_settings:
+			self.populate_default_box_settings()
+			
 	def validate(self):
 		self.ensure_single_settings_per_company()
 		self.ensure_unique_mtd_connection()
@@ -44,5 +49,10 @@ class CompanyMTDSetting(Document):
 			frappe.throw(
                 f"Missing VAT Box Filters for box numbers: {', '.join(sorted(missing))}"
             )
+
+	def populate_default_box_settings(self):
+		self.box_settings = []
+		for box in get_required_boxes():
+			self.append("box_settings", {"box": box})
 
 	
