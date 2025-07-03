@@ -91,19 +91,28 @@ def get_columns(filter):
 			"label": _("Voucher No"),
 			"fieldname": "voucher_no",
 			"fieldtype": "Data",
-			"width": 180,					#TODO: Should it be link? But here we can have id of Purchase Invoice or Sales Invoice
+			"fieldtype": "Dynamic Link",
+        	"options": "voucher_type",
+			"width": 180,
 		},
 		{
 			"label": _("Taxes And Charges Template"),
 			"fieldname": "taxes_and_charges",
+			"fieldtype": "Dynamic Link",
+        	"options": "taxes_and_charges_template_type",
+			"width": 100,
+		},
+		{
+			"label": _("Taxes And Charges Template Type"),
+			"fieldname": "taxes_and_charges_template_type",
 			"fieldtype": "Data",
-			"width": 100,					#TODO: Should it be link?
+			"width": 100,
 		},
 		{
 			"label": _("Taxes Category"),
 			"fieldname": "tax_category",
 			"fieldtype": "Data",
-			"width": 100,					#TODO: Should it be link?
+			"width": 100,
 		},
 		{
 			"label": _("Item Code"),
@@ -139,7 +148,8 @@ def get_columns(filter):
 		{
 			"label": _("Item Tax Template"),
 			"fieldname": "item_tax_template",
-			"fieldtype": "Data",				#TODO: Should it be link?
+			"fieldtype": "Link",
+			"options": "Item Tax Template",
 			"width": 100,
 		},
 		{
@@ -241,29 +251,42 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 		"""
 	
 	data = frappe.db.sql(query, filters, as_dict=True)
-	populate_item_tax_details_using_tax_template_rate(data)
+	process_rows(data)
 	return data
 
-def populate_item_tax_details_using_tax_template_rate(data):
+def process_rows(data):
 	for row in data:
-		row["tax_rate"] = None
-		row["tax_amount"] = None
+		populate_item_level_tax_rate_and_tax_amount_for_row(row)
+		populate_taxes_and_charges_template_type_for_row(row)
 
-		try:
-			tax_rate = None
-			if row.get("item_level_tax_rate"):				# Give first priority to item level tax rate
-				tax_rate = row.get("item_level_tax_rate")
-			elif row.get("invoice_level_tax_rate"):
-				tax_rate = row.get("invoice_level_tax_rate")
+def populate_item_level_tax_rate_and_tax_amount_for_row(row):
+    row["tax_rate"] = None
+    row["tax_amount"] = None
 
-			row["tax_rate"] = tax_rate
+    try:
+     tax_rate = None
+     if row.get("item_level_tax_rate"):				# Give first priority to item level tax rate
+      tax_rate = row.get("item_level_tax_rate")
+     elif row.get("invoice_level_tax_rate"):
+      tax_rate = row.get("invoice_level_tax_rate")
 
-			if tax_rate is not None:
-				tax_amount = flt(row.get("amount")) * (flt(tax_rate) / 100.0) if row.get("amount") else None
-				tax_amount = flt(tax_amount, 2)  # Rounding to 2 decimal places
-				row["tax_amount"] = tax_amount
-		except Exception as e:
-			get_logger().error("Error while calculating tax for gl entry: {0}, vaoucher no: {1}\nError: {2}".format(row.get("name"), row.get("voucher_no"), frappe.get_traceback()))
+     row["tax_rate"] = tax_rate
+
+     if tax_rate is not None:
+      tax_amount = flt(row.get("amount")) * (flt(tax_rate) / 100.0) if row.get("amount") else None
+      tax_amount = flt(tax_amount, 2)  # Rounding to 2 decimal places
+      row["tax_amount"] = tax_amount
+    except Exception as e:
+     get_logger().exception("Error while calculating tax for gl entry: {0}, vaoucher no: {1}\nError: {2}".format(row.get("name"), row.get("voucher_no")))
+
+def populate_taxes_and_charges_template_type_for_row(row):
+	if not row["taxes_and_charges"]:
+		return
+	
+	if row["voucher_type"] == "Purchase Invoice":
+		row["taxes_and_charges_template_type"] = "Purchase Taxes and Charges Template"
+	elif row["voucher_type"] == "Sales Invoice":
+		row["taxes_and_charges_template_type"] = "Sales Taxes and Charges Template"
 
 def calculate_total(data):
 	seen_gl_entries = set()
