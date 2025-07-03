@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "autoname": "format:{company}-{period_key}",
+ "creation": "2025-07-01 09:09:44.602030",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "period_key",
+  "start",
+  "end",
+  "due",
+  "status",
+  "received",
+  "source_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "period_key",
+   "fieldtype": "Data",
+   "label": "Period Key",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "start",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Start",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "end",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "End",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "due",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Due",
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Open\nFulfilled",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "received",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Received",
+   "read_only": 1
+  },
+  {
+   "fieldname": "source_json",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Source JSON",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-07-07 12:08:07.395437",
+ "modified_by": "Administrator",
+ "module": "Making Tax Digital",
+ "name": "MTD VAT Return",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Red",
+   "title": "Open"
+  },
+  {
+   "color": "Green",
+   "title": "Fulfilled"
+  }
+ ]
+}

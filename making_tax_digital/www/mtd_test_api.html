@@ -94,16 +94,16 @@
 <div class="row">
   <!-- Jinja variables -->
   {% set tabs = [
-    ['say-hello', 'Say Hello To MTD'],
-    ['check-vat', 'Check VAT'],
-    ['get-vat-obligation', 'Get VAT Obligations'],
-    ['submit-return', 'Submit VAT Return'],
-    ['get-vat-return', 'Get VAT Return'],
-    ['get-vat-liabilities', 'Get VAT Liabilities'],
-    ['get-payments', 'Get Payments'],
-    ['get-penalties', 'Get Penalties'],
-    ['get-financial-details', 'Get Financial Details'],
-    ['get-customer-information', 'Get Customer Information']
+  ['say-hello', 'Say Hello To MTD'],
+  ['check-vat', 'Check VAT'],
+  ['get-vat-obligation', 'Get VAT Obligations'],
+  ['submit-return', 'Submit VAT Return'],
+  ['get-vat-return', 'Get VAT Return'],
+  ['get-vat-liabilities', 'Get VAT Liabilities'],
+  ['get-payments', 'Get Payments'],
+  ['get-penalties', 'Get Penalties'],
+  ['get-financial-details', 'Get Financial Details'],
+  ['get-customer-information', 'Get Customer Information']
   ] %}
   <!-- Sidebar -->
   <div class="col-md-3">
@@ -258,8 +258,9 @@
   <div id="validation-output" class="json-viewer validation-output-viewer"></div>
 </div>
 <script>
+  
   class VATApiClient {
-    static BASE_PATH = "/api/method/making_tax_digital.api.mtd.vat";
+    static BASE_PATH = "/api/v2/method/making_tax_digital.api.mtd.vat";
 
     constructor(companyName) {
       this.companyName = companyName;
@@ -375,24 +376,8 @@
     }
 
     getHeaders(apiKey) {
-      const utcOffsetFormat = MTDUtils.getLocalTimezoneOffset();
-
-      let deviceId = MTDUtils.getCookie("ERPNext-MTD-Gov-Client-Device-Id");
-      if (!deviceId) {
-        deviceId = MTDUtils.generateUUID();
-        MTDUtils.setCookie("ERPNext-MTD-Gov-Client-Device-Id", deviceId);
-      }
-
-      const headers = {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'X-Frappe-CSRF-Token': frappe.csrf_token,
-        'ERPNext-MTD-Gov-Client-Browser-JS-User-Agent': window.navigator.userAgent,
-        'ERPNext-MTD-Gov-Client-Screens': `width=${window.screen.width}&height=${window.screen.height}&scaling-factor=${window.devicePixelRatio}&colour-depth=${window.screen.colorDepth}`,
-        'ERPNext-MTD-Gov-Client-Timezone': utcOffsetFormat,
-        'ERPNext-MTD-Gov-Client-Window-Size': `width=${window.innerWidth}&height=${window.innerHeight}`
-      };
-
+      const headers = window.making_tax_digital.MTDUtils.getMTDHeaders();
+      headers["Content-Type"] = "application/json"
       const scenarioSelect = document.querySelector(`#tab-${apiKey} select.gov-test-scenario`);
       if (scenarioSelect) {
         const selected = scenarioSelect.value;
@@ -447,7 +432,7 @@
         spinner.classList.remove('d-none'); // Show spinner
         try {
           const data = await apiClient.call(apiKey);
-          outputBlock.textContent = JSON.stringify(data.message || data, null, 2);
+          outputBlock.textContent = JSON.stringify(data.message || data.data || data, null, 2);
         } catch (err) {
           outputBlock.textContent = 'Error: ' + err.message;
         } finally {
