@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.model.document import Document
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_boxes
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
 
 class CompanyMTDSetting(Document):
 	def validate(self):
@@ -36,7 +36,7 @@ class CompanyMTDSetting(Document):
 				)
 
 	def ensure_box_settings_exists(self):
-		required_boxes = set(get_required_boxes())
+		required_boxes = set(get_required_box_values())
 		present_boxes = {row.box for row in self.box_settings}
 		missing = required_boxes - present_boxes
 
@@ -45,4 +45,18 @@ class CompanyMTDSetting(Document):
                 f"Missing VAT Box Filters for box numbers: {', '.join(sorted(missing))}"
             )
 
+	def ensure_filter_exists_for_each_box(self):
+		for row in self.box_settings:
+			if not row.box:
+				frappe.throw("Box number is required for each box setting.")
+			if not row.filter:
+				frappe.throw(f"Filter is required for box number {row.box}.")
+
+
+	def get_box_settings_as_dictionary(self):
+		setting_list = self.box_settings if self.box_settings else []
+		result = {item.box: item for item in setting_list}
+		return result
 	
+	def get_box_setting(self, box):
+		return self.get_box_settings_as_dictionary().get(box)
