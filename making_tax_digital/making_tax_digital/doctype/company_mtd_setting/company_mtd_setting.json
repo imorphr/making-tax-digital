@@ -1,7 +1,7 @@
 {
  "actions": [],
  "autoname": "field:company",
- "creation": "2025-06-05 10:38:58.345099",
+ "creation": "2025-07-07 07:20:53.626552",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -10,7 +10,6 @@
   "box_setup_section",
   "box_settings",
   "section_break_exym",
-  "obligation_sync_frequency_in_days",
   "last_obligation_sync",
   "obligation_sync_lookback_years"
  ],
@@ -55,12 +54,6 @@
    "read_only": 1
   },
   {
-   "default": "7",
-   "fieldname": "obligation_sync_frequency_in_days",
-   "fieldtype": "Int",
-   "label": "Sync Frequency In Days"
-  },
-  {
    "default": "2",
    "fieldname": "obligation_sync_lookback_years",
    "fieldtype": "Int",
@@ -70,7 +63,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-07-01 13:30:07.166139",
+ "modified": "2025-07-07 07:22:07.980550",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Company MTD Setting",

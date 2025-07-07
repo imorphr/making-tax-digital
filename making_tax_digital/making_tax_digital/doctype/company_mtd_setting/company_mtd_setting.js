@@ -6,7 +6,7 @@ frappe.ui.form.on("Company MTD Setting", {
         frappe.require('/assets/making_tax_digital/js/mtd_utils.js', () => {console.log("MTDUtils loaded...")});
         add_test_custom_action(frm);
         toggle_box_setting_visibility(frm);
-        add_sync_obligations_action(frm);
+        // add_sync_obligations_action(frm);
     }
 });
 
@@ -65,23 +65,23 @@ function initiate_mtd_oauth_flow(frm) {
     });
 }
 
-function add_sync_obligations_action(frm) {
-    if (frm.is_new()) {
-        return;
-    }
+// function add_sync_obligations_action(frm) {
+//     if (frm.is_new()) {
+//         return;
+//     }
 
-    frm.add_custom_button(__('Sync Now'), () => {
-        frappe.call({
-            method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligation_action_handler",
-            type: "POST",
-            args: {
-                "company": frm.doc.company
-            },
-            callback: function (r) {
-                frappe.msgprint("Data synced!!!!")
-            },
-            headers: window.making_tax_digital.MTDUtils.getMTDHeaders()
-        });
-    })
-}
+//     frm.add_custom_button(__('Sync Now'), () => {
+//         frappe.call({
+//             method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligation_action_handler",
+//             type: "POST",
+//             args: {
+//                 "company": frm.doc.company
+//             },
+//             callback: function (r) {
+//                 frappe.msgprint("Data synced!!!!")
+//             },
+//             headers: window.making_tax_digital.MTDUtils.getMTDHeaders()
+//         });
+//     })
+// }
 

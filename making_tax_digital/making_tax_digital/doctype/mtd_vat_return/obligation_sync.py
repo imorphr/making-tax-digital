@@ -5,18 +5,16 @@ from frappe.utils import now_datetime, get_datetime
 from making_tax_digital.api.mtd.vat import HMRCVATClient
 
 @frappe.whitelist()
-def sync_obligation_action_handler(company):
-	sync_range = get_date_range_for_obligation_sync(company)
-	get_logger().info(f"Manually Triggered: obligations will be fetched from {sync_range['from_date']} to {sync_range['to_date']} for company {company}")
-	sync_obligations_for_company(company, sync_range['from_date'], sync_range['to_date'])
+def sync_obligation_action_handler(forcefully=False):
+	sync_obligations_for_all_companies(forcefully)
 
-
-def sync_obligations_for_all_companies():
-	company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company", "mtd_connection", "obligation_sync_frequency_in_days", "last_obligation_sync", "obligation_sync_lookback_years"])
+def sync_obligations_for_all_companies(forcefully=False):
+	company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company", "mtd_connection", "last_obligation_sync", "obligation_sync_lookback_years"])
+	failed_sync_companies = []
 	for setting in company_mtd_settings:
 		get_logger().info(f"Starting obligation sync for company {setting.company}")
-		if not should_sync_obligations(setting):
-			get_logger().error(f"Skipping company {setting.company}. Obligation sync frequency of {setting.obligation_sync_frequency_in_days} days not yet reached. Last sync was at {setting.last_obligation_sync}")
+		if not forcefully and not should_sync_obligations(setting):
+			get_logger().error(f"Skipping company {setting.company} because it is synced recently. Last sync was at {setting.last_obligation_sync}")
 			continue
 
 		try:
@@ -24,8 +22,11 @@ def sync_obligations_for_all_companies():
 			get_logger().info(f"obligations will be fetched from {sync_range['from_date']} to {sync_range['to_date']} for company {setting.company}")
 			sync_obligations_for_company(setting.company, sync_range["from_date"], sync_range["to_date"])
 		except Exception as e:
+			failed_sync_companies.append(setting.company)
 			get_logger().exception(f"An error occurred while syncing obligations for company {setting.company}")
-	# frappe.db.commit()	# Uncomment only if really needed
+
+	if len(failed_sync_companies) > 0:
+		frappe.throw(f"Sync failed for {', '.join(failed_sync_companies)}")
 
 def sync_obligations_for_company(company, from_date, to_date):
 	# #TODO: Remove this hard coding done for testing
@@ -72,20 +73,19 @@ def sync_obligations_for_company(company, from_date, to_date):
 		
 def should_sync_obligations(mtd_setting) -> bool:
     """
-    Return True if enough days have passed since last sync,
-    using `obligation_sync_frequency_in_days` (default: 7), based on Frappe datetime utilities.
+    Return True if previous sync happened before the defined sync interval in minutes.
     """
     current_time = now_datetime()
     last_sync = mtd_setting.last_obligation_sync
-    sync_days = mtd_setting.obligation_sync_frequency_in_days or 7
+    sync_minutes = 60	# Let us sync again if sync did not happen in last 60 minutes
 
     if not last_sync:
         return True  # First-time sync
 
     last_sync_dt = get_datetime(last_sync)
-    delta_days = (current_time - last_sync_dt).days
+    delta_minutes = (current_time - last_sync_dt).total_seconds() / 60
 
-    return delta_days >= sync_days
+    return delta_minutes >= sync_minutes
 
 def get_date_range_for_obligation_sync(company, company_mtd_setting=None):
 	if not company_mtd_setting:
