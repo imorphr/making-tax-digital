@@ -9,8 +9,8 @@ from making_tax_digital.making_tax_digital.report.tax_ledger.vat_report_utils im
 
 
 def execute(filters=None):
-	box = filters.get("box")
-	columns = get_columns_for_box_setting_report(filters)
-	data = get_data(box, filters)
-	summary = [get_summary(box, data)]
-	return columns, data, None, None, summary
+    box = filters.get("box")
+    columns = get_columns_for_box_setting_report(filters)
+    data = get_data(box, filters)
+    summary = [get_summary(box, data)]
+    return columns, data, None, None, summary
