@@ -1,6 +1,5 @@
 {
  "actions": [],
- "allow_rename": 1,
  "autoname": "format:{company}-{period_key}",
  "creation": "2025-07-01 09:09:44.602030",
  "doctype": "DocType",
@@ -22,12 +21,14 @@
    "in_list_view": 1,
    "label": "Company",
    "options": "Company",
+   "read_only": 1,
    "reqd": 1
   },
   {
    "fieldname": "period_key",
    "fieldtype": "Data",
    "label": "Period Key",
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -35,6 +36,7 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "Start",
+   "read_only": 1,
    "reqd": 1
   },
   {
@@ -42,13 +44,15 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "End",
+   "read_only": 1,
    "reqd": 1
   },
   {
    "fieldname": "due",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Due"
+   "label": "Due",
+   "read_only": 1
   },
   {
    "fieldname": "status",
@@ -56,25 +60,28 @@
    "in_list_view": 1,
    "label": "Status",
    "options": "Open\nFulfilled",
+   "read_only": 1,
    "reqd": 1
   },
   {
    "fieldname": "received",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "Received"
+   "label": "Received",
+   "read_only": 1
   },
   {
    "fieldname": "source_json",
    "fieldtype": "JSON",
    "hidden": 1,
-   "label": "Source JSON"
+   "label": "Source JSON",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-07-03 12:12:45.529760",
+ "modified": "2025-07-07 12:08:07.395437",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return",

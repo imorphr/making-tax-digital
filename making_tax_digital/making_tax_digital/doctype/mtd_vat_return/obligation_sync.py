@@ -2,15 +2,18 @@
 from datetime import date
 import frappe
 from frappe.utils import now_datetime, get_datetime
+from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.api.mtd.vat import HMRCVATClient
 
 @frappe.whitelist()
 def sync_obligation_action_handler(forcefully=False):
+	forcefully = to_bool(forcefully)
 	sync_obligations_for_all_companies(forcefully)
 
 def sync_obligations_for_all_companies(forcefully=False):
 	company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company", "mtd_connection", "last_obligation_sync", "obligation_sync_lookback_years"])
 	failed_sync_companies = []
+	success_sync_companies = []
 	for setting in company_mtd_settings:
 		get_logger().info(f"Starting obligation sync for company {setting.company}")
 		if not forcefully and not should_sync_obligations(setting):
@@ -21,15 +24,18 @@ def sync_obligations_for_all_companies(forcefully=False):
 			sync_range = get_date_range_for_obligation_sync(setting.company, setting)
 			get_logger().info(f"obligations will be fetched from {sync_range['from_date']} to {sync_range['to_date']} for company {setting.company}")
 			sync_obligations_for_company(setting.company, sync_range["from_date"], sync_range["to_date"])
+			success_sync_companies.append(setting.company)
 		except Exception as e:
 			failed_sync_companies.append(setting.company)
 			get_logger().exception(f"An error occurred while syncing obligations for company {setting.company}")
 
 	if len(failed_sync_companies) > 0:
-		frappe.throw(f"Sync failed for {', '.join(failed_sync_companies)}")
+		if len(success_sync_companies) > 0:
+			frappe.db.commit()	# Commit records for successful fetched companies, if we do not commit frappe.throw will rollback records
+		frappe.throw(f"Sync failed for company {', '.join(failed_sync_companies)}")
 
 def sync_obligations_for_company(company, from_date, to_date):
-	# #TODO: Remove this hard coding done for testing
+	# #TODO: HMRC test api works for particular date range only. So folloeing hard coding is done for testing
 	# from_date = date(2017, 1, 25)
 	# to_date = date(2018, 1, 1)
 	hmrc_client = HMRCVATClient(company)
