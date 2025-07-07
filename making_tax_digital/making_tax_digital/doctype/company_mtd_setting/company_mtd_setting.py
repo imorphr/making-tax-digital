@@ -70,5 +70,3 @@ class CompanyMTDSetting(Document):
         self.box_settings = []
         for box in get_required_box_values():
             self.append("box_settings", {"box": box})
-
-    

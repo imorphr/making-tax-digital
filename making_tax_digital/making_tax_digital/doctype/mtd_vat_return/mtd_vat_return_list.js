@@ -14,8 +14,6 @@ frappe.listview_settings['MTD VAT Return'] = {
             sync_hmrc_obligations(listview, true);
         });
     },
-
-
 };
 
 function sync_hmrc_obligations(listview, forcefully) {

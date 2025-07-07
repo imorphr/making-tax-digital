@@ -6,4 +6,4 @@ from frappe.tests.utils import FrappeTestCase
 
 
 class TestMTDVATReturn(FrappeTestCase):
-	pass
+    pass
