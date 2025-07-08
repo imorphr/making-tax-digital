@@ -50,6 +50,8 @@ def fetch_customer_information(company_name, run_in_hmrc_sandbox=False):
 def get_fraud_prevention_header_feedback(company_name, run_in_hmrc_sandbox=False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).get_fraud_prevention_header_feedback()
 
+#TODO: date arguments are taken as string ideally they should be taken as date objects but 
+# need to think this, also need to see how frappe is passing dates from client to server
 class HMRCVATClient:
     # API Endpoints as class-level constants
     END_POINT_HELLO = "/hello/user"

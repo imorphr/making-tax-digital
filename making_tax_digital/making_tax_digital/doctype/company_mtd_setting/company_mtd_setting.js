@@ -5,7 +5,6 @@ frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
         add_test_custom_action(frm);
         toggle_box_setting_visibility(frm);
-        get_required_boxes_and_prefill_box_setting_items(frm);
     }
 });
 
@@ -24,33 +23,6 @@ frappe.ui.form.on("MTD Box Setting", {
 
 function toggle_box_setting_visibility(frm) {
     frm.toggle_display('box_settings', !frm.is_new());
-}
-
-function get_required_boxes_and_prefill_box_setting_items(frm) {
-    frappe.call({
-        method: "making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api.get_required_boxes",
-        callback: function (r) {
-            prefill_box_setting_items(frm, r.message);
-        }
-    });
-}
-
-function prefill_box_setting_items(frm, required_boxes) {
-    const existing_boxes = frm.doc.box_settings.map(row => row.box);
-    let added = false;
-
-    required_boxes.forEach(box => {
-        if (!existing_boxes.includes(box)) {
-            frm.add_child("box_settings", {
-                box: box
-            });
-            added = true;
-        }
-    });
-
-    if (added) {
-        frm.refresh_field("box_settings");
-    }
 }
 
 function convert_to_filter_object(filterStr, company, box) {
