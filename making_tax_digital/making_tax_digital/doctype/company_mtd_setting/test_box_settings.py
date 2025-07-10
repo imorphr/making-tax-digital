@@ -1,10 +1,12 @@
 from copy import deepcopy
 import json
+from typing import get_args
 
 from frappe import ValidationError
 from frappe.tests.utils import FrappeTestCase, patch
 
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
+    BoxKey,
     BoxKeyEnum,
     get_default_box_settings,
     update_filter,
@@ -21,6 +23,12 @@ class TestBoxSettings(FrappeTestCase):
 
     def setUp(self):
         self.default_settings = get_default_box_settings()
+
+    def test_box_key_enum_and_literal_should_have_same_keys(self):
+        enum_keys = {e.value for e in BoxKeyEnum}
+        literal_keys = set(get_args(BoxKey))
+
+        self.assertSetEqual(enum_keys, literal_keys, msg="BoxKeyEnum and BoxKey literal values must match")
 
     def test_get_default_box_settings_when_called_should_include_all_box_keys(self):
         settings = get_default_box_settings()
