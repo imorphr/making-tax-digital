@@ -34,7 +34,7 @@ function get_filters() {
             reqd: 1,
         },
         {
-            fieldname: "box",
+            fieldname: "box_key",
             label: __("Box"),
             fieldtype: "Data",
             read_only: 1
@@ -84,11 +84,11 @@ function save_box_filter_setting(report) {
         method: "making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api.save_box_filters",
         args: {
             company: company,
-            box: filters.box,
-            serialized_filter_json: JSON.stringify(filters)
+            key: filters.box_key,
+            new_filter: filters
         },
         callback: function (r) {
-            if (r.message && r.message.status === "success") {
+            if (r.message && r.message.updated) {
                 frappe.msgprint(__('Settings saved successfully!'));
                 frappe.db.get_value("Company MTD Setting", { company: company }, "name").then(res => {
                     if (res && res.message && res.message.name) {

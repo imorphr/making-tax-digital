@@ -4,62 +4,59 @@
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
         add_test_custom_action(frm);
-        toggle_box_setting_visibility(frm);
-    }
-});
-
-//====================================================== Child doctype/table MTD Box Setting ====================================
-
-frappe.ui.form.on("MTD Box Setting", {
-    setup(frm, cdt, cdn) {
-        const row = locals[cdt][cdn];
-        const filter = convert_to_filter_object(row.filter, frm.doc.company, row.box);
-        console.log("From box setting, Navigating to Tax Ledger Report with filter:", filter);
-        frappe.set_route("query-report", "Tax Ledger", filter);
+        show_box_settings_if_form_is_not_new(frm);
     }
 });
 
 //======================================================= Helper Functions =====================================================
 
-function toggle_box_setting_visibility(frm) {
-    frm.toggle_display('box_settings', !frm.is_new());
+function show_box_settings_if_form_is_not_new(frm) {
+    const show = !frm.is_new();
+    frm.toggle_display('box_settings_html', show);      // Toggle visibility of child table
+    
+    if (show) {
+        frm.fields_dict.box_settings_html.$wrapper.html(frm.doc.box_settings_html);
+        register_edit_filter_handler(frm);
+    }
 }
 
-function convert_to_filter_object(filterStr, company, box) {
-    let filter = {}
-    try {
-        filter = filterStr ? JSON.parse(filterStr) : {};
-        filter.company = company;
-        filter.box = box;
-    } catch (e) {
-        frappe.msgprint(__('Invalid filter format in row.'));
-        console.error("Invalid JSON in filterStr:", filterStr);
-    }
+function register_edit_filter_handler(frm) {
+    const wrapper = frm.fields_dict.box_settings_html?.$wrapper;
+
+    if (!wrapper) return
+
+    // Remove old handlers before adding a new one to prevent duplicate handlers
+    wrapper.off("click", ".edit-box-setting");
+
+    wrapper.on("click", ".edit-box-setting", function (e) {
+        e.preventDefault();
+
+        const box_key = $(this).data("box-key");
+        handle_filter_edit(box_key, frm);
+    });
+}
+
+function handle_filter_edit(key, frm) {
+    filter = prepare_filter_route_argument_for_report(key, frm);
+    frappe.set_route("query-report", "Tax Ledger", filter);
+}
+
+function prepare_filter_route_argument_for_report(key, frm) {
+    const box_settings = JSON.parse(frm.doc.box_settings_json);
+    const filter = box_settings[key].filter;
+    filter.company = frm.doc.company;
+    filter.box_key = key;
     return filter;
 }
 
 function add_test_custom_action(frm) {
-    if (frm.is_new()) {
+    if (frm.is_new() || !frappe.boot.developer_mode) {
         return;
     }
 
-    frm.add_custom_button("Test MTD Connection", () => {
-        initiate_mtd_oauth_flow(frm);
-    });
-}
-
-function initiate_mtd_oauth_flow(frm) {
-    frappe.call({
-        method: "making_tax_digital.api.mtd.auth.initiate_mtd_oauth_flow",
-        args: {
-            company_name: frm.doc.company,
-            success_uri: '/mtd_test_api?company_name=' + frm.doc.company
-        },
-        callback: function (r) {
-            const authorizationUrl = r.message.authorization_url;
-            // Redirect the user to the authorization URL
-            window.location.href = authorizationUrl;
-        }
+    frm.add_custom_button("Open MTD Test Console", () => {
+        const company = encodeURIComponent(frm.doc.company);
+        window.location.href = `/mtd_test_api?company=${company}`;
     });
 }
 

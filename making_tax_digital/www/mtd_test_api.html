@@ -407,9 +407,9 @@
   // ========== Now simplify event handlers ==========
 
   document.addEventListener('DOMContentLoaded', function () {
-    const companyName = new URLSearchParams(window.location.search).get('company_name');
+    const companyName = new URLSearchParams(window.location.search).get('company');
     if (!companyName) {
-      alert("Missing company_name in URL");
+      alert("Missing company in URL");
       return;
     }
 

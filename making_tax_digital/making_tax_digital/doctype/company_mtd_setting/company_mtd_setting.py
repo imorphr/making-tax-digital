@@ -1,31 +1,46 @@
 # Copyright (c) 2025, Vimal Patel and contributors
 # For license information, please see license.txt
 
+from typing import Any, Dict, Union
 import frappe
 from frappe.model.document import Document
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
+    BoxKey,
+    clone_box_settings,
+    ensure_all_box_settings_exist,
+    ensure_filter_exists_for_each_box,
+    get_box_setting,
+    get_default_box_settings,
+    render_settings_with_template,
+    update_filter_without_company_date_box_keys
+)
 
 class CompanyMTDSetting(Document):
     def before_validate(self):
         # Populate only if not set and the document is new
-        if self.is_new() and not self.box_settings:
+        if self.is_new() and not self.box_settings_json:
             self.populate_default_box_settings()
-            
+
     def validate(self):
         self.ensure_single_settings_per_company()
         self.ensure_unique_mtd_connection()
         self.ensure_box_settings_exists()
 
+    def before_save(self):
+       self.sync_box_settings_html_from_json()  # Make box settings HTML field in sync with box settings json
+
     def ensure_single_settings_per_company(self):
         # Check if another settings document exists for this company
         if self.company:
             existing = frappe.db.exists(
-                            "Company MTD Setting",
-                            {"company": self.company, "name": ["!=", self.name]}
-                        )
+                "Company MTD Setting",
+                {"company": self.company,
+                 "name": ["!=", self.name]}
+            )
         if existing:
             frappe.throw(
-                ("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(self.company)
+                ("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(
+                    self.company)
             )
 
     def ensure_unique_mtd_connection(self):
@@ -33,40 +48,44 @@ class CompanyMTDSetting(Document):
         if self.mtd_connection:
             existing = frappe.db.exists(
                 "Company MTD Setting",
-                {"mtd_connection": self.mtd_connection, "name": ["!=", self.name]}
+                {"mtd_connection": self.mtd_connection,
+                    "name": ["!=", self.name]}
             )
             if existing:
                 frappe.throw(
-                    ("The MTD Connection '{0}' is already assigned to another company. Each MTD Connection must be unique per company.").format(self.mtd_connection)
+                    ("The MTD Connection '{0}' is already assigned to another company. Each MTD Connection must be unique per company.").format(
+                        self.mtd_connection)
                 )
 
     def ensure_box_settings_exists(self):
-        required_boxes = set(get_required_box_values())
-        present_boxes = {row.box for row in self.box_settings}
-        missing = required_boxes - present_boxes
-
-        if missing:
-            frappe.throw(
-                f"Missing VAT Box Filters for box numbers: {', '.join(sorted(missing))}"
-            )
+        ensure_all_box_settings_exist(self.box_settings_json)
 
     def ensure_filter_exists_for_each_box(self):
-        for row in self.box_settings:
-            if not row.box:
-                frappe.throw("Box number is required for each box setting.")
-            if not row.filter:
-                frappe.throw(f"Filter is required for box number {row.box}.")
-
+        ensure_filter_exists_for_each_box(self.box_settings_json)
 
     def get_box_settings_as_dictionary(self):
-        setting_list = self.box_settings if self.box_settings else []
-        result = {item.box: item for item in setting_list}
-        return result
-    
-    def get_box_setting(self, box):
-        return self.get_box_settings_as_dictionary().get(box)
-    
+        return clone_box_settings(self.box_settings_json)
+
+    def get_box_setting(self, key: BoxKey):
+        return get_box_setting(self.box_settings_json, key)
+
     def populate_default_box_settings(self):
-        self.box_settings = []
-        for box in get_required_box_values():
-            self.append("box_settings", {"box": box})
+        self.box_settings_json = get_default_box_settings()
+
+    def update_filter_without_company_date_box_keys(self, key: BoxKey, new_filter: Union[str, Dict[str, Any]]):
+        updated_settings = update_filter_without_company_date_box_keys(
+            self.box_settings_json, key, new_filter)
+        self.box_settings_json = updated_settings
+
+    def sync_box_settings_html_from_json(self):
+        """
+        Regenerate 'box_settings_html' field's HTML value with the current
+        'box_settings_json' value.
+
+        This ensures that the visual representation in 'box_settings_html'
+        is always in sync with the source of truth in 'box_settings_json'.
+        """
+        if not self.box_settings_json:
+            return
+        
+        self.box_settings_html = render_settings_with_template(self.box_settings_json)

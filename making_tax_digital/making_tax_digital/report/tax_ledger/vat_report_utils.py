@@ -3,7 +3,8 @@ from frappe import _
 import frappe
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import VATBoxes, get_required_box_values
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum
 
 def get_columns_for_box_setting_report(filter):
     return get_columns(filter)
@@ -200,8 +201,8 @@ def get_vat_return_data_and_summary(filters):
         summary[box] = box_summary
         
     if filtered_box == "All":
-        summary[VATBoxes.BOX_3.value] = get_summary_for_calculated_box_3(summary)
-        summary[VATBoxes.BOX_5.value] = get_summary_for_calculated_box_5(summary)
+        summary[BoxKeyEnum.TOTAL_VAT_DUE.value] = get_summary_for_calculated_box_3(summary)
+        summary[BoxKeyEnum.NET_VAT_DUE.value] = get_summary_for_calculated_box_5(summary)
         
     return { "data": data, "summary": summary }
 
@@ -232,22 +233,22 @@ def get_summary(box, data):
         }
 
 def get_summary_for_calculated_box_3(summary):
-    box_1_summary = summary.get(VATBoxes.BOX_1.value)
-    box_2_summary = summary.get(VATBoxes.BOX_2.value)
+    box_1_summary = summary.get(BoxKeyEnum.VAT_DUE_SALES.value)
+    box_2_summary = summary.get(BoxKeyEnum.VAT_DUE_ACQUISITIONS.value)
     total = box_1_summary.get("value", 0.0) + box_2_summary.get("value", 0.0)
     return {
-            "label": f"{VATBoxes.BOX_3.value}",
+            "label": f"{BoxKeyEnum.TOTAL_VAT_DUE.value}",
             "value": total,
             "datatype": "Currency",
              "currency": "GBP"
         }	
     
 def get_summary_for_calculated_box_5(summary):
-    box_3_summary = summary.get(VATBoxes.BOX_3.value)
-    box_4_summary = summary.get(VATBoxes.BOX_4.value)
+    box_3_summary = summary.get(BoxKeyEnum.TOTAL_VAT_DUE.value)
+    box_4_summary = summary.get(BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value)
     total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)		#TODO: Is this correct? Should it be box_3 - box_4?
     return {
-            "label": f"{VATBoxes.BOX_5.value}",
+            "label": f"{BoxKeyEnum.NET_VAT_DUE.value}",
             "value": total,
             "datatype": "Currency",
              "currency": "GBP"
