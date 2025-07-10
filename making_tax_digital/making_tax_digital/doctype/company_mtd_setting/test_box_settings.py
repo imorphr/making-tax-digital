@@ -343,16 +343,3 @@ class TestBoxSettings(FrappeTestCase):
         settings = get_default_box_settings()
         with self.assertRaises(KeyError):
             get_box_setting(settings, "invalidBoxKey")
-
-
-
-
-
-
-
-
-
-
-
-
-    
