@@ -15,7 +15,9 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     render_settings_with_template,
     clone_box_settings,
     ensure_all_box_settings_exist,
-    ensure_filter_exists_for_each_box
+    ensure_filter_exists_for_each_box,
+    get_box_label,
+    get_box_label_with_box_number
 )
 
 
@@ -351,3 +353,23 @@ class TestBoxSettings(FrappeTestCase):
         settings = get_default_box_settings()
         with self.assertRaises(KeyError):
             get_box_setting(settings, "invalidBoxKey")
+
+    def test_get_box_label_when_valid_key_should_return_label(self):
+        box_key = BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT.value
+        label = get_box_label(box_key)
+        self.assertEqual(label, get_default_box_settings()[box_key]["label"])
+
+    def test_get_box_label_with_box_number_when_valid_key_should_return_label_with_box_number(self):
+        box_key = BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT.value
+        label_with_box = get_box_label_with_box_number(box_key)
+        expected_label_part = get_default_box_settings()[box_key]["label"]
+        expected_box_part = get_default_box_settings()[box_key]["box"]
+        self.assertEqual(label_with_box, f"{expected_label_part} ({expected_box_part})")
+
+    def test_get_box_label_when_invalid_key_should_raise_key_error(self):
+        with self.assertRaises(KeyError):
+            get_box_label("invalidKey")  # type: ignore
+
+    def test_get_box_label_with_box_number_when_invalid_key_should_raise_key_error(self):
+        with self.assertRaises(KeyError):
+            get_box_label_with_box_number("invalidKey")  # type: ignore

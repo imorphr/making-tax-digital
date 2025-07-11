@@ -213,6 +213,14 @@ def get_box_setting(settings: Union[str, Dict[BoxKey, BoxSetting]], key: BoxKey)
         raise KeyError(f"Box key '{key}' not found in settings")
     return copy.deepcopy(settings[key])
 
+def get_box_label(key: BoxKey) -> str:
+    default_settings = get_default_box_settings()
+    return default_settings[key]["label"]
+
+def get_box_label_with_box_number(key: BoxKey) -> str:
+    default_settings = get_default_box_settings()
+    return f"{default_settings[key]['label']} ({default_settings[key]['box']})"
+
 def ensure_settings_dict(
     settings: Union[str, Dict[BoxKey, BoxSetting]]
 ) -> Dict[BoxKey, BoxSetting]:
