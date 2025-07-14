@@ -1,0 +1,45 @@
+<table class="table table-bordered table-striped box-settings-table">
+    <thead>
+        <tr>
+            <th>Box</th>
+            <th>Value</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for key, setting in settings.items() %}
+        <tr>
+            <td>{{ setting.label }} <small>({{ setting.box }})</small></td>
+            <td>
+                {% if setting.type == "FETCH" %}
+                {% if setting.filter %}
+                {% for fkey, fval in setting.filter.items() %}
+                <div>
+                    <strong>{{ fkey.replace('_', ' ').title() }}:</strong>
+                    {% if fval is iterable and not fval is string %}
+                    {{ fval | join(', ') }}
+                    {% else %}
+                    {{ fval }}
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% else %}
+                <em>No filter set</em>
+                {% endif %}
+                {% else %}
+                {{ setting.calculation_description or "" }}
+                {% endif %}
+            </td>
+            <td style="text-align:center;">
+                {% if setting.type == "FETCH" %}
+                <a href="#" data-box-key="{{ key }}" class="edit-box-setting" title="Edit">
+                    <svg class="icon  icon-xs" aria-hidden="true">
+                        <use class="" href="#icon-edit"></use>
+                    </svg>
+                </a>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
