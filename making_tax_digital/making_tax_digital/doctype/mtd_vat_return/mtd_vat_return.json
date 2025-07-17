@@ -12,7 +12,8 @@
   "due",
   "status",
   "received",
-  "source_json"
+  "source_json",
+  "amended_from"
  ],
  "fields": [
   {
@@ -55,15 +56,6 @@
    "read_only": 1
   },
   {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "in_list_view": 1,
-   "label": "Status",
-   "options": "Open\nFulfilled",
-   "read_only": 1,
-   "reqd": 1
-  },
-  {
    "fieldname": "received",
    "fieldtype": "Date",
    "in_list_view": 1,
@@ -76,12 +68,36 @@
    "hidden": 1,
    "label": "Source JSON",
    "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "MTD VAT Return",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "default": "Open",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Open\nReturn Prepared\nSent To HMRC\nFulfilled",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
+ "is_submittable": 1,
  "links": [],
- "modified": "2025-07-07 12:08:07.395437",
+ "modified": "2025-07-17 11:06:49.668912",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return",
@@ -104,14 +120,5 @@
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",
- "states": [
-  {
-   "color": "Red",
-   "title": "Open"
-  },
-  {
-   "color": "Green",
-   "title": "Fulfilled"
-  }
- ]
+ "states": []
 }

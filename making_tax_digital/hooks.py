@@ -25,7 +25,7 @@ app_license = "bsl-1.0"
 # ------------------
 
 # include js, css files in header of desk.html
-# app_include_css = "/assets/making_tax_digital/css/making_tax_digital.css"
+app_include_css = "/assets/making_tax_digital/css/making_tax_digital.css"
 # app_include_js = "/assets/making_tax_digital/js/making_tax_digital.js"
 
 # include js, css files in header of web template

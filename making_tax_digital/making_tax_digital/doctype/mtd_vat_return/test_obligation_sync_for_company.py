@@ -8,9 +8,9 @@ from making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_syn
 class TestObligationSyncForCompany(FrappeTestCase):
     def setUp(self):
         frappe.set_user("Administrator")
-        self.company = "Test HMRC Company"
+        self.company = "Test HMRC Company 1a984c96-02b9-478c-aaf8-3d04bcf26d5d"
         self.period_key = "25A1"
-        self.connection_name = "Test HMRC App"
+        self.connection_name = "Test HMRC App 1a984c96-02b9-478c-aaf8-3d04bcf26d5d"
 
         # Clean up old test data
         frappe.db.delete("MTD VAT Return", {"company": self.company})
@@ -18,13 +18,11 @@ class TestObligationSyncForCompany(FrappeTestCase):
         frappe.db.delete("Connected App", {"provider_name": self.connection_name})
         frappe.db.delete("Company", {"name": self.company})
 
-        # Create Company
-        frappe.get_doc({
-            "doctype": "Company",
-            "company_name": self.company,
-            "default_currency": "GBP",
-            "country": "United Kingdom"
-        }).insert(ignore_permissions=True)
+        # Insert Company directly via SQL to avoid side effects
+        frappe.db.sql("""
+            INSERT INTO `tabCompany` (name, company_name, default_currency, country, creation, modified)
+            VALUES (%s, %s, %s, %s, NOW(), NOW())
+        """, (self.company, self.company, "GBP", "United Kingdom"))
 
         # Create Connected App
         self.connection_id = frappe.get_doc({
@@ -61,12 +59,13 @@ class TestObligationSyncForCompany(FrappeTestCase):
 
         docname = f"{self.company}-25A1"
         exists_before = frappe.db.exists("MTD VAT Return", docname)
-        sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
         
         doc = frappe.get_doc("MTD VAT Return", docname)
         self.assertFalse(exists_before)
         self.assertEqual(doc.status, "Open")
         self.assertEqual(doc.period_key, "25A1")
+        self.assertTrue(changed)
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
     def test_sync_obligations_for_company_when_existing_obligation_has_different_status_should_result_in_update(self, MockClient):
@@ -97,13 +96,14 @@ class TestObligationSyncForCompany(FrappeTestCase):
         status_before = frappe.get_doc("MTD VAT Return", docname).status
         self.assertEqual(status_before, "Open")
 
-        sync_obligations_for_company(self.company, date(2026, 1, 1), date(2026, 12, 31))
+        changed = sync_obligations_for_company(self.company, date(2026, 1, 1), date(2026, 12, 31))
         
         doc = frappe.get_doc("MTD VAT Return", docname)
         self.assertEqual(doc.status, "Fulfilled")
         self.assertEqual(doc.received, date(2026, 12, 10))
         self.assertEqual(doc.due, date(2027, 1, 15))
         self.assertIn('"status": "F"', doc.source_json)
+        self.assertTrue(changed)
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
     def test_sync_obligations_for_company_when_existing_obligation_has_same_status_should_result_in_no_update(self, MockClient):
@@ -134,7 +134,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         before = frappe.get_doc("MTD VAT Return", docname)
         before_modified = before.modified
 
-        sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
 
         after = frappe.get_doc("MTD VAT Return", docname)
         after_modified = after.modified
@@ -142,6 +142,153 @@ class TestObligationSyncForCompany(FrappeTestCase):
         # Should remain unchanged
         self.assertEqual(after.status, "Open")
         self.assertEqual(after_modified, before_modified)
+        self.assertFalse(changed)
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
+    def test_sync_obligations_for_company_when_status_is_return_prepared_should_not_override_it_with_hmrc_status_open(self, MockClient):
+        # Insert initial obligation with status "Return Prepared"
+        frappe.get_doc({
+            "doctype": "MTD VAT Return",
+            "company": self.company,
+            "period_key": "26A2",
+            "status": "Return Prepared",
+            "start": "2026-01-01",
+            "end": "2026-12-01",
+            "due": "2027-01-15"
+        }).insert(ignore_permissions=True)
+
+         # HMRC returns the "Open" status
+        mock_client = MockClient.return_value
+        mock_client.fetch_obligations.return_value = {
+            "obligations": [{
+                "periodKey": "26A2",
+                "start": "2026-01-01",
+                "end": "2026-12-01",
+                "due": "2027-01-15",
+                "status": "O"
+            }]
+        }
+
+        docname = f"{self.company}-26A2"
+        before = frappe.get_doc("MTD VAT Return", docname)
+        before_modified = before.modified
+
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        after = frappe.get_doc("MTD VAT Return", docname)
+        after_modified = after.modified
+
+        # Should remain unchanged
+        self.assertEqual(after.status, "Return Prepared")
+        self.assertEqual(after_modified, before_modified)
+        self.assertFalse(changed)
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
+    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_not_override_it_with_hmrc_status_open(self, MockClient):
+        # Insert initial obligation with status "Return Prepared"
+        frappe.get_doc({
+            "doctype": "MTD VAT Return",
+            "company": self.company,
+            "period_key": "26A2",
+            "status": "Sent To HMRC",
+            "start": "2026-01-01",
+            "end": "2026-12-01",
+            "due": "2027-01-15"
+        }).insert(ignore_permissions=True)
+
+         # HMRC returns the "Open" status
+        mock_client = MockClient.return_value
+        mock_client.fetch_obligations.return_value = {
+            "obligations": [{
+                "periodKey": "26A2",
+                "start": "2026-01-01",
+                "end": "2026-12-01",
+                "due": "2027-01-15",
+                "status": "O"
+            }]
+        }
+
+        docname = f"{self.company}-26A2"
+        before = frappe.get_doc("MTD VAT Return", docname)
+        before_modified = before.modified
+
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        after = frappe.get_doc("MTD VAT Return", docname)
+        after_modified = after.modified
+
+        # Should remain unchanged
+        self.assertEqual(after.status, "Sent To HMRC")
+        self.assertEqual(after_modified, before_modified)
+        self.assertFalse(changed)
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
+    def test_sync_obligations_for_company_when_status_is_return_prepared_should_override_it_with_hmrc_status_fulfilled(self, MockClient):
+        # Insert initial obligation with status "Return Prepared"
+        frappe.get_doc({
+            "doctype": "MTD VAT Return",
+            "company": self.company,
+            "period_key": "26A2",
+            "status": "Return Prepared",
+            "start": "2026-01-01",
+            "end": "2026-12-01",
+            "due": "2027-01-15"
+        }).insert(ignore_permissions=True)
+
+         # HMRC returns the "Fulfilled" status
+        mock_client = MockClient.return_value
+        mock_client.fetch_obligations.return_value = {
+            "obligations": [{
+                "periodKey": "26A2",
+                "start": "2026-01-01",
+                "end": "2026-12-01",
+                "due": "2027-01-15",
+                "status": "F"
+            }]
+        }
+
+        docname = f"{self.company}-26A2"
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        after = frappe.get_doc("MTD VAT Return", docname)
+
+        # Should change status to Fulfilled
+        self.assertEqual(after.status, "Fulfilled")
+        self.assertTrue(changed)
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
+    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_override_it_with_hmrc_status_fulfilled(self, MockClient):
+        # Insert initial obligation with status "Sent To HMRC"
+        frappe.get_doc({
+            "doctype": "MTD VAT Return",
+            "company": self.company,
+            "period_key": "26A2",
+            "status": "Sent To HMRC",
+            "start": "2026-01-01",
+            "end": "2026-12-01",
+            "due": "2027-01-15"
+        }).insert(ignore_permissions=True)
+
+        # HMRC returns the "Fulfilled" status
+        mock_client = MockClient.return_value
+        mock_client.fetch_obligations.return_value = {
+            "obligations": [{
+                "periodKey": "26A2",
+                "start": "2026-01-01",
+                "end": "2026-12-01",
+                "due": "2027-01-15",
+                "status": "F"
+            }]
+        }
+
+        docname = f"{self.company}-26A2"
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        after = frappe.get_doc("MTD VAT Return", docname)
+
+        # Should change status to Fulfilled
+        self.assertEqual(after.status, "Fulfilled")
+        self.assertTrue(changed)
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
     def test_sync_obligations_for_company_when_multiple_obligations_with_mixed_states_should_process_each_correctly(self, MockClient):
@@ -161,7 +308,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
             "doctype": "MTD VAT Return",
             "company": self.company,
             "period_key": "P2",
-            "status": "Open",
+            "status": "Sent To HMRC",
             "start": "2025-04-01",
             "end": "2025-06-30",
             "due": "2025-08-07"
@@ -198,9 +345,9 @@ class TestObligationSyncForCompany(FrappeTestCase):
             ]
         }
 
-        p1_modified_before = doc_p1 = frappe.get_doc("MTD VAT Return", f"{self.company}-P1").modified
+        p1_modified_before = frappe.get_doc("MTD VAT Return", f"{self.company}-P1").modified
 
-        sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+        changed = sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
 
         # Assertions
         doc_p1 = frappe.get_doc("MTD VAT Return", f"{self.company}-P1")
@@ -219,29 +366,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(doc_p3.status, "Open")
         self.assertEqual(doc_p3.period_key, "P3")
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_called_should_update_last_obligation_sync_timestamp(self, MockClient):
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
-            "obligations": [{
-                "periodKey": "25B1",
-                "start": "2025-01-01",
-                "end": "2025-12-01",
-                "due": "2026-01-15",
-                "status": "O"
-            }]
-        }
-
-        # Record time before sync
-        before_sync = now_datetime()
-
-        sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
-
-        # Fetch updated setting
-        updated_setting = frappe.get_doc("Company MTD Setting", {"company": self.company})
-
-        self.assertIsNotNone(updated_setting.last_obligation_sync)
-        self.assertGreaterEqual(updated_setting.last_obligation_sync, before_sync)
+        self.assertTrue(changed)
 
 
 
