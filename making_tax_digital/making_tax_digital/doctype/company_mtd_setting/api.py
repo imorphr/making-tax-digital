@@ -10,14 +10,14 @@ def get_required_boxes():
     return get_required_box_values()
 
 @frappe.whitelist()
-def save_box_filters(company, key: BoxKey, new_filter: Union[str, Dict[str, Any]]):
+def save_box_filters(company, box_key: BoxKey, new_filter: Union[str, Dict[str, Any]]):
     if not company:
         frappe.throw("Company is required.")
-    if not key:
+    if not box_key:
         frappe.throw("Box is required.")
 
     doc = frappe.get_doc("Company MTD Setting", company)
-    doc.update_filter_without_company_date_box_keys(key, new_filter)
+    doc.update_filter_without_company_date_box_keys(box_key, new_filter)
     doc.save(ignore_permissions=True)
-    return_val = doc.box_settings_json[key]["filter"]
-    return {"updated": True, "data": return_val}    #TODO: Need to find better return value instead of status success
+    return_val = doc.box_settings_json[box_key]["filter"]
+    return {"updated": True, "data": return_val}

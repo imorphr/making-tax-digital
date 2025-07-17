@@ -30,14 +30,14 @@ function get_filters() {
             label: __("Company"),
             fieldtype: "Link",
             options: "Company",
-            default: frappe.defaults.get_user_default("Company"),
-            reqd: 1,
+            read_only: 1,
         },
         {
             fieldname: "box_key",
-            label: __("Box"),
+            label: __("Box Key"),
             fieldtype: "Data",
-            read_only: 1
+            read_only: 1,
+            hidden: 1
         },
         {
             fieldname: "account_type",
@@ -76,20 +76,22 @@ function get_filters() {
 function save_box_filter_setting(report) {
     const filters = report.get_values();
     const company = filters.company;
-    if (!company) {
-        frappe.msgprint(__('Please select a company first.'));
-        return;
-    }
+
+    validate_before_save(filters)
+
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api.save_box_filters",
         args: {
             company: company,
-            key: filters.box_key,
+            box_key: filters.box_key,
             new_filter: filters
         },
         callback: function (r) {
             if (r.message && r.message.updated) {
-                frappe.msgprint(__('Settings saved successfully!'));
+                frappe.show_alert({
+                    message: __('Box setting saved successfully!'),
+                    indicator: "green"
+                });
                 frappe.db.get_value("Company MTD Setting", { company: company }, "name").then(res => {
                     if (res && res.message && res.message.name) {
                         frappe.set_route("Form", "Company MTD Setting", res.message.name).then(() => {
@@ -99,11 +101,28 @@ function save_box_filter_setting(report) {
                             }
                         });
                     } else {
-                        frappe.msgprint(__('Could not find Company MTD Setting for company.'));
+                        frappe.throw({
+                            message: __('Could not find Company MTD Setting for company.')
+                        });
                     }
                 });
             }
         }
     });
+}
+
+function validate_before_save(filters) {
+    if (!filters.company) {
+        frappe.throw({
+            title: __('Validation Error'),
+            message: __('Company is not selected.')
+        });
+    }
+    if (!filters.box_key) {
+        frappe.throw({
+            title: __('Validation Error'),
+            message: __('VAT box information is not present')
+        });
+    }
 }
 

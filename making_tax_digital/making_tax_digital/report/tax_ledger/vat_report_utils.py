@@ -4,7 +4,7 @@ import frappe
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number
 
 def get_columns_for_box_setting_report(filter):
     return get_columns(filter)
@@ -223,10 +223,11 @@ def get_data(box, filters):
     add_box_number(data, box)
     return data
 
-def get_summary(box, data):
+def get_summary(box_key, data):
     total = calculate_total(data)
+    box_label = get_box_label_with_box_number(box_key) if box_key else None
     return {
-            "label": f"{box} " + _("Total"),
+            "label": f"{box_label}",
             "value": total,
             "datatype": "Currency",
              "currency": "GBP"
