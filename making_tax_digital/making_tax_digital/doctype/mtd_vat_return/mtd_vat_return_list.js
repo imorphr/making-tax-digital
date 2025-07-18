@@ -70,18 +70,21 @@ function sync_hmrc_obligations(listview) {
 
 function show_sync_summary_dialog(summary) {
     const { updated, unupdated } = summary;
+    let messages = [];
 
-    let html = `
-        <p><strong>Sync Summary:</strong></p>
-        <ul>
-            <li><strong>Change Found:</strong> ${updated.length > 0 ? updated.join(", ") : 'None'}</li>
-            <li><strong>No Change Found:</strong> ${unupdated.length > 0 ? unupdated.join(", ") : 'None'}</li>
-        </ul>
-    `;
+    if (updated.length) {
+        const message_prefix = `HMRC obligation data was successfully synced and updated for the ${updated.length > 1 ? "companies" : "company"}`;
+        messages.push(`${__(message_prefix)}: <strong>${frappe.utils.escape_html(updated.join(", "))}</strong>.`);
+    }
+
+    if (unupdated.length) {
+        const message_prefix = `HMRC obligation data was synced, but no changes were found for the ${unupdated.length > 1 ? "companies" : "company"}`;
+        messages.push(`${__(message_prefix)}: <strong>${frappe.utils.escape_html(unupdated.join(", "))}</strong>.`);
+    }
 
     frappe.msgprint({
-        title: __('Sync Result'),
-        message: html,
+        title: __("HMRC Obligation Sync Summary"),
+        message: messages.join("<br><br>"),
         indicator: 'green'
     });
 }

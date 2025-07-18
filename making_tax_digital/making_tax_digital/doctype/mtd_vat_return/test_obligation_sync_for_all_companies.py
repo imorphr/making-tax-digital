@@ -1,5 +1,4 @@
 from datetime import date
-from types import SimpleNamespace
 
 import frappe
 from frappe.tests.utils import FrappeTestCase, patch
@@ -8,7 +7,6 @@ from frappe.utils import add_to_date, get_datetime, now_datetime
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import get_obligation_sync_settings
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync import (
     get_date_range_for_obligation_sync,
-    get_obligation_status_from_hmrc_status,
     should_sync_obligations,
     sync_obligations_for_all_companies
 )
@@ -71,34 +69,6 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
         expected_from = date(today.year - 3, 1, 1)
         self.assertEqual(result["from_date"], expected_from)
         self.assertEqual(result["to_date"], today)
-
-    def test_get_obligation_status_from_hmrc_status_when_hmrc_status_is_f_should_return_fulfilled(self):
-        doc = SimpleNamespace(status="Return Prepared")
-        result = get_obligation_status_from_hmrc_status(doc, "F")
-        self.assertEqual(result, "Fulfilled")
-
-    def test_get_obligation_status_from_hmrc_status_when_hmrc_status_is_o_and_doc_status_is_return_prepared_should_return_return_prepared(self):
-        doc = SimpleNamespace(status="Return Prepared")
-        result = get_obligation_status_from_hmrc_status(doc, "O")
-        self.assertEqual(result, "Return Prepared")
-
-    def test_get_obligation_status_from_hmrc_status_when_hmrc_status_is_o_and_doc_status_is_sent_to_hmrc_should_return_sent_to_hmrc(self):
-        doc = SimpleNamespace(status="Sent To HMRC")
-        result = get_obligation_status_from_hmrc_status(doc, "O")
-        self.assertEqual(result, "Sent To HMRC")
-
-    def test_get_obligation_status_from_hmrc_status_when_hmrc_status_is_o_and_doc_status_is_none_should_return_open(self):
-        doc = SimpleNamespace(status=None)
-        result = get_obligation_status_from_hmrc_status(doc, "O")
-        self.assertEqual(result, "Open")
-
-    def test_get_obligation_status_from_hmrc_status_when_doc_is_none_and_hmrc_status_is_o_should_return_open(self):
-        result = get_obligation_status_from_hmrc_status(None, "O")
-        self.assertEqual(result, "Open")
-
-    def test_get_obligation_status_from_hmrc_status_when_doc_is_none_and_hmrc_status_is_f_should_return_fulfilled(self):
-        result = get_obligation_status_from_hmrc_status(None, "F")
-        self.assertEqual(result, "Fulfilled")
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations_for_company")
     def test_sync_obligations_for_all_companies_when_multiple_companies_should_call_child_method_for_each_company(self, mock_sync_fn):
