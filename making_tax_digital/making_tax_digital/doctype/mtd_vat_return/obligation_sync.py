@@ -78,9 +78,9 @@ def sync_obligations_for_all_companies():
 #TODO: Question: If at our end status is "Fulfilled" and in hmrc sync we get status as "Open" then?
 #Like hmrc reverted the status from the last sync
 def sync_obligations_for_company(company: str, from_date: date, to_date: date) -> bool:
-    # TODO: HMRC test api works for particular date range only. So folloeing hard coding is done for testing
-    from_date = date(2017, 1, 25)
-    to_date = date(2018, 1, 1)
+    # # TODO: HMRC test api works for particular date range only. So folloeing hard coding is done for testing
+    # from_date = date(2017, 1, 25)
+    # to_date = date(2018, 1, 1)
 
     change_found = False
     # TODO: better if hmrc_client.fetch_obligations take date objects
