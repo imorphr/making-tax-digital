@@ -63,7 +63,7 @@ def sync_obligations_for_all_companies():
         if len(sync_result["updated"]) > 0:
             frappe.db.commit()  # Commit records for successful fetched companies, if we do not commit frappe.throw will rollback records
         frappe.throw(
-            f"HMRC obligation data sync failed for the {'companies' if len(sync_result['failed']) > 1 else 'company'}: {', '.join(sync_result['failed'])}"
+            f"Sync failed for the {'companies' if len(sync_result['failed']) > 1 else 'company'}: {', '.join(sync_result['failed'])}"
         )
 
     if len(company_mtd_settings) > 0:                   # If company mtd settings exist and no error then update last_sync datetime

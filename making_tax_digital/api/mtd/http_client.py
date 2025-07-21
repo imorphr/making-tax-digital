@@ -48,7 +48,45 @@ class HTTPClient:
         self._raise_hmrc_api_error(response)
 
     def _raise_hmrc_api_error(self, response):
-        error_json = response.json()
-        code = error_json["code"]
-        message = error_json["message"]
-        frappe.throw(f"HMRC API Error [{code}]: {message}")
+        """
+        Raises a Frappe exception with a user-friendly message based on the error response
+        received from an HMRC API call.
+
+        This method handles both single and multiple error formats returned by HMRC.
+        - If the response is not valid JSON, it raises an exception with the raw response text.
+        - If the response contains an "errors" list, it extracts and formats each individual error.
+        - Otherwise, it handles a single error with a top-level "code" and "message".
+
+        HMRC error response description https://developer.service.hmrc.gov.uk/api-documentation/docs/reference-guide#errors
+        """
+        error_json = {}
+        try:
+            error_json = response.json()
+        except ValueError:
+            error_json["message"] = response.text
+
+        # Handle multiple errors
+        if "errors" in error_json and isinstance(error_json["errors"], list):
+            error_messages = [
+                f"{err.get('code', '')}: {err.get('message', '')}"
+                + (f" at {err.get('path')}" if 'path' in err else "")
+                for err in error_json["errors"]
+            ]
+            full_message = f"{error_json.get('code', 'HMRC Error')}: {error_json.get('message', '')} " + "\n".join(error_messages)
+            frappe.throw(full_message)
+
+        # Handle single error
+        code = error_json.get("code", "HMRC Error")
+        message = error_json.get("message", "")
+
+        # Handle 404 case
+        if not message and response.status_code == 404:
+            message = "Resource not found (404)"
+
+        # Handle case where HMRC sends message as "DATE_RANGE_INVALID" instead of proper words with spaces
+        if message == "DATE_RANGE_INVALID" or message == "INVALID_DATE_RANGE":
+            message = "Invalid date range"
+
+        frappe.throw(f"{code}: {message}")
+
+

@@ -393,14 +393,24 @@
       const url = this.getApiUrl(apiKey);
       const headers = this.getHeaders(apiKey);
       const body = this.getRequestBody(apiKey);
-      // Note: frappe.call is not allowing to pass additional headers so using fetch directly
+      // Note: frappe.call in public page is not allowing to pass additional headers so using fetch directly
       const res = await fetch(url, {
         method: 'POST',
         headers,
         body: JSON.stringify(body)
       });
 
-      return await res.json();
+      const response_json = await res.json();
+      
+      if (!res.ok) {
+        const errorMessage = response_json.message || response_json.error || JSON.stringify(response_json, null , 2);
+        if (response_json.errors && response_json.errors.length > 0 && response_json.errors[0].message) {
+          frappe.msgprint(response_json.errors[0])
+        }
+        throw new Error(errorMessage);
+      }
+
+      return response_json;
     }
   }
 
@@ -434,7 +444,7 @@
           const data = await apiClient.call(apiKey);
           outputBlock.textContent = JSON.stringify(data.message || data.data || data, null, 2);
         } catch (err) {
-          outputBlock.textContent = 'Error: ' + err.message;
+          outputBlock.textContent = err.message;
         } finally {
           spinner.classList.add('d-none'); // Hide spinner
         }
