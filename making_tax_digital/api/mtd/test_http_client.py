@@ -67,13 +67,20 @@ class TestRaiseHMRCAPIError(FrappeTestCase):
         self.assertIn("HMRC Error: Resource not found (404)", str(context.exception))
 
     def test_raise_hmrc_api_error_when_message_is_date_range_invalid_should_humanize_it(self):
-        mock_response = Mock()
-        mock_response.status_code = 400
-        mock_response.json.return_value = {
-            "message": "DATE_RANGE_INVALID"
-        }
+        test_cases = [
+            ("DATE_RANGE_INVALID", "HMRC Error: Invalid date range"),
+            ("INVALID_DATE_RANGE", "HMRC Error: Invalid date range"),
+        ]
 
-        with self.assertRaises(ValidationError) as context:
-            self.client._raise_hmrc_api_error(mock_response)
+        for message, expected_error in test_cases:
+            with self.subTest(message=message):
+                mock_response = Mock()
+                mock_response.status_code = 400
+                mock_response.json.return_value = {
+                    "message": message
+                }
 
-        self.assertIn("HMRC Error: Invalid date range", str(context.exception))
+                with self.assertRaises(ValidationError) as context:
+                    self.client._raise_hmrc_api_error(mock_response)
+
+                self.assertIn(expected_error, str(context.exception))

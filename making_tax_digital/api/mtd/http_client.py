@@ -84,7 +84,7 @@ class HTTPClient:
             message = "Resource not found (404)"
 
         # Handle case where HMRC sends message as "DATE_RANGE_INVALID" instead of proper words with spaces
-        if message == "DATE_RANGE_INVALID":
+        if message == "DATE_RANGE_INVALID" or message == "INVALID_DATE_RANGE":
             message = "Invalid date range"
 
         frappe.throw(f"{code}: {message}")
