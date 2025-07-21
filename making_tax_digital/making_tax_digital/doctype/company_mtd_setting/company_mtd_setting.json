@@ -9,10 +9,7 @@
   "mtd_connection",
   "box_setup_section",
   "box_settings_json",
-  "box_settings_html",
-  "section_break_exym",
-  "last_obligation_sync",
-  "obligation_sync_lookback_years"
+  "box_settings_html"
  ],
  "fields": [
   {
@@ -37,23 +34,6 @@
    "label": "Box Setup"
   },
   {
-   "fieldname": "section_break_exym",
-   "fieldtype": "Section Break",
-   "label": "MTD VAT Return Sync"
-  },
-  {
-   "fieldname": "last_obligation_sync",
-   "fieldtype": "Datetime",
-   "label": "Last Sync",
-   "read_only": 1
-  },
-  {
-   "default": "2",
-   "fieldname": "obligation_sync_lookback_years",
-   "fieldtype": "Int",
-   "label": "Sync Lookback Years"
-  },
-  {
    "fieldname": "box_settings_html",
    "fieldtype": "Text Editor",
    "label": "Box Settings",
@@ -72,7 +52,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-07-10 14:33:31.425728",
+ "modified": "2025-07-14 06:29:20.361643",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Company MTD Setting",

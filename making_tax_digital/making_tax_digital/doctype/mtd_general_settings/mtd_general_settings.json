@@ -5,7 +5,11 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "multi_factor_header_reference_salt"
+  "multi_factor_header_reference_salt",
+  "mtd_vat_return_sync_section",
+  "show_sync_warning_after_days",
+  "obligation_sync_lookback_years",
+  "obligation_last_sync"
  ],
  "fields": [
   {
@@ -13,13 +17,38 @@
    "fieldtype": "Password",
    "label": "Multi Factor Header Reference Salt",
    "read_only": 1
+  },
+  {
+   "fieldname": "mtd_vat_return_sync_section",
+   "fieldtype": "Section Break",
+   "label": "MTD VAT Return Sync"
+  },
+  {
+   "fieldname": "obligation_last_sync",
+   "fieldtype": "Datetime",
+   "label": "Obligation Last Sync",
+   "read_only": 1
+  },
+  {
+   "default": "2",
+   "fieldname": "obligation_sync_lookback_years",
+   "fieldtype": "Int",
+   "label": "Lookback Period (Years)",
+   "non_negative": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "show_sync_warning_after_days",
+   "fieldtype": "Int",
+   "label": "Show Sync Warning After (Days)",
+   "non_negative": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-06-17 11:53:11.449768",
+ "modified": "2025-07-17 07:30:55.005984",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",

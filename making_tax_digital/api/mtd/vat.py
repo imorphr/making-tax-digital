@@ -1,4 +1,6 @@
 import frappe
+
+from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse
 from making_tax_digital.api.mtd.http_client import HTTPClient
 from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.hmrc_config import HMRCConfigFactory
@@ -14,7 +16,7 @@ def lookup_number(company_name, target_vat_number=None, requester_vat_numer=None
 
 # from_date and to_date should be in the format of yyyy-MM-DD
 @frappe.whitelist()
-def fetch_obligations(company_name, from_date=None, to_date=None, status=None, run_in_hmrc_sandbox=False):
+def fetch_obligations(company_name, from_date=None, to_date=None, status=None, run_in_hmrc_sandbox=False) -> HMRCObligationResponse:
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_obligations(from_date, to_date, status)
 
 @frappe.whitelist()
@@ -122,7 +124,7 @@ class HMRCVATClient:
             url = self.get_endpoint_uri(self.END_POINT_VAT_LOOKUP.format(target_vrn=target_vat_number))
         return self.http_client.get(url, version="2.0")
 
-    def fetch_obligations(self, from_date=None, to_date=None, status=None):
+    def fetch_obligations(self, from_date=None, to_date=None, status=None) -> HMRCObligationResponse:
         if status:
             status = status.upper()
             if status not in ("O", "F"):
