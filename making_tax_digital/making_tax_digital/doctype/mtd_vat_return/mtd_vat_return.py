@@ -2,18 +2,30 @@
 # For license information, please see license.txt
 
 from enum import Enum
+from typing import Any, Dict
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 
-from frappe.utils import getdate
+from frappe.utils import getdate, now_datetime
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligation
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
+    BoxKey,
+    get_required_box_values,
+    render_settings_with_template
+)
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
+from making_tax_digital.making_tax_digital.doctype.mtd_vat_return_entry.mtd_vat_return_entry import MTDVATReturnEntry
+from making_tax_digital.making_tax_digital.report.tax_ledger.vat_report_utils import get_net_vat_due_box5_summary, get_total_vat_due_box3_summary, get_vat_return_entries_and_summary_for_box
+
 
 class VATReturnStatus(str, Enum):
     OPEN = "Open"
     RETURN_PREPARED = "Return Prepared"
     SENT_TO_HMRC = "Sent To HMRC"
     FULFILLED = "Fulfilled"
+
 
 class MTDVATReturn(Document):
     @classmethod
@@ -22,7 +34,8 @@ class MTDVATReturn(Document):
         Create or update an MTD VAT Return record from HMRC obligation data.
         Returns True if the record was newly created or updated.
         """
-        name = cls.get_name_from_company_and_period_key(company, hmrc_obligation["periodKey"])
+        name = cls.get_name_from_company_and_period_key(
+            company, hmrc_obligation["periodKey"])
         if frappe.db.exists("MTD VAT Return", name):
             doc = frappe.get_doc("MTD VAT Return", name)
         else:
@@ -33,14 +46,15 @@ class MTDVATReturn(Document):
             doc.save(ignore_permissions=True)
 
         return changed
-    
+
     @classmethod
     def get_name_from_company_and_period_key(cls, company, period_key) -> str:
         return f"{company}-{period_key}"
 
     def update_from_hmrc_obligation(self, company: str, hmrc_obligation: HMRCObligation) -> bool:
         is_new_doc = True if (self.is_new() or not self.period_key) else False
-        status_to_be_updated = self.get_obligation_status_from_hmrc_status(hmrc_obligation["status"])
+        status_to_be_updated = self.get_obligation_status_from_hmrc_status(
+            hmrc_obligation["status"])
         hmrc_obligation_json = frappe.as_json(hmrc_obligation)
         status_changed = self.status != status_to_be_updated
         obligation_data_changed = self.source_json != hmrc_obligation_json
@@ -55,13 +69,19 @@ class MTDVATReturn(Document):
             self.status = status_to_be_updated
             self.start = getdate(hmrc_obligation["start"])
             self.end = getdate(hmrc_obligation["end"])
-            self.due = getdate(hmrc_obligation.get("due")) if hmrc_obligation.get("due") else None
-            self.received = getdate(hmrc_obligation.get("received")) if hmrc_obligation.get("received") else None
+            self.due = getdate(hmrc_obligation.get(
+                "due")) if hmrc_obligation.get("due") else None
+            self.received = getdate(hmrc_obligation.get(
+                "received")) if hmrc_obligation.get("received") else None
             self.source_json = hmrc_obligation_json
             changed = True
 
         return changed
-    
+
+    def before_save(self):
+        # Make box settings HTML field in sync with box settings json
+        self.sync_box_settings_html_from_json()
+
     def get_obligation_status_from_hmrc_status(self, hmrc_obligation_status: str) -> str:
         """
         Maps the HMRC obligation status to the local MTD VAT Return status.
@@ -84,7 +104,68 @@ class MTDVATReturn(Document):
 
         This ensures that local progress like 'Return Prepared' or 'Sent To HMRC' is not accidentally overwritten by HMRC's broader 'Open' status.
         """
-        status_derived_from_hmrc = {"F": VATReturnStatus.FULFILLED.value, "O": VATReturnStatus.OPEN.value}.get(hmrc_obligation_status)
+        status_derived_from_hmrc = {"F": VATReturnStatus.FULFILLED.value,
+                                    "O": VATReturnStatus.OPEN.value}.get(hmrc_obligation_status)
         if status_derived_from_hmrc == VATReturnStatus.FULFILLED.value:
             return status_derived_from_hmrc
         return self.status if self.status else VATReturnStatus.OPEN.value
+
+    def prepare_return(self):
+        if self.status == VATReturnStatus.SENT_TO_HMRC.value or self.status == VATReturnStatus.FULFILLED.value:
+            frappe.throw(
+                _(f"Return can not be generated once the document is in {self.status} state."))
+        if not self.start or not self.end:
+            frappe.throw(
+                "Start and End dates must be present to prepare the return.")
+
+        boxes = get_required_box_values()
+        box_settings = CompanyMTDSetting.get_box_filter_settings(self.company)
+        box_wise_summary: Dict[BoxKey, float] = {}
+
+        # Delete existing MTD VAT Return Entries for this return
+        MTDVATReturnEntry.delete_return_entries(self.name)
+
+        for box in boxes:
+            return_entries_and_summary = get_vat_return_entries_and_summary_for_box(
+                company=self.company,
+                box=box,
+                box_setting=box_settings.get(box),
+                from_date=self.start,
+                to_date=self.end
+            )
+            MTDVATReturnEntry.insert_return_entries(self.name, return_entries_and_summary["data"])
+            box_wise_summary[box] = return_entries_and_summary.get("summary")
+
+        box_wise_summary["totalVatDue"] = get_total_vat_due_box3_summary(box_wise_summary)
+        box_wise_summary["netVatDue"] = get_net_vat_due_box5_summary(box_wise_summary)
+        self.update_box_values(box_wise_summary)
+        self.status = VATReturnStatus.RETURN_PREPARED.value
+        self.box_settings_json = box_settings
+        self.save(ignore_permissions=True)
+
+    def sync_box_settings_html_from_json(self):
+        """
+        Regenerate 'box_settings_html' field's HTML value with the current
+        'box_settings_json' value.
+
+        This ensures that the visual representation in 'box_settings_html'
+        is always in sync with the source of truth in 'box_settings_json'.
+        """
+        if not self.box_settings_json:
+            return
+
+        self.box_settings_html = render_settings_with_template(
+            self.box_settings_json, read_only=True)
+    
+    def update_box_values(self, box_wise_summary: Dict[BoxKey, Any]):
+        self.vat_due_sales = box_wise_summary["vatDueSales"].get("value")
+        self.vat_due_acquisitions = box_wise_summary["vatDueAcquisitions"].get("value")
+        self.total_vat_due = box_wise_summary["totalVatDue"].get("value")
+        self.vat_reclaimed_curr_period = box_wise_summary["vatReclaimedCurrPeriod"].get("value")
+        self.net_vat_due = box_wise_summary["netVatDue"].get("value")
+        self.total_value_sales_ex_vat = box_wise_summary["totalValueSalesExVAT"].get("value")
+        self.total_value_purchases_ex_vat = box_wise_summary["totalValuePurchasesExVAT"].get("value")
+        self.total_value_goods_supplied_ex_vat = box_wise_summary["totalValueGoodsSuppliedExVAT"].get("value")
+        self.total_acquisitions_ex_vat = box_wise_summary["totalAcquisitionsExVAT"].get("value")
+
+

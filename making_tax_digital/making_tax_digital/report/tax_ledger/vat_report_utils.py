@@ -1,10 +1,13 @@
-import json
-from frappe import _
+import copy
+
 import frappe
+from frappe import _
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
+
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 
 def get_columns_for_box_setting_report(filter):
     return get_columns(filter)
@@ -21,9 +24,10 @@ def get_columns(filter):
             "width": 80
         },
         {
-            "label": _("ID"),
-            "fieldname": "name",
-            "fieldtype": "Data",
+            "label": _("GL Entry"),
+            "fieldname": "gl_entry",
+            "fieldtype": "Link",
+            "options": "GL Entry",
             "width": 100
         },
         {
@@ -79,13 +83,12 @@ def get_columns(filter):
         {
             "label": _("Voucher Subtype"),
             "fieldname": "voucher_subtype",
-            "fieldtype": "Data",
+            "fieldtype": "Small Text",
             "width": 100,
         },
         {
             "label": _("Voucher No"),
             "fieldname": "voucher_no",
-            "fieldtype": "Data",
             "fieldtype": "Dynamic Link",
             "options": "voucher_type",
             "width": 180,
@@ -104,7 +107,7 @@ def get_columns(filter):
             "width": 100,
         },
         {
-            "label": _("Taxes Category"),
+            "label": _("Tax Category"),
             "fieldname": "tax_category",
             "fieldtype": "Data",
             "width": 100,
@@ -162,49 +165,22 @@ def get_columns(filter):
     ]
     return columns
 
-def get_vat_return_data_and_summary(filters):
-    company = filters.get("company")
-    if not company:
-        return None
-    
-    from_Date = filters.get("from_date")
-    to_Date = filters.get("to_date")
-    if not from_Date or not to_Date:
-        frappe.throw(_("From Date and To Date are required to generate VAT return data."))
-    data = []
-    summary = {}
+def get_vat_return_entries_and_summary_for_box(company, box, box_setting, from_date, to_date):
     boxes = get_required_box_values()
-    filtered_box = filters.get("box")
-    box_settings = get_box_filter_settings(company)
-    for box in boxes:
-        if filtered_box != "All" and box != filtered_box:
-            continue
-        filter = box_settings.get(box).filter
-        filter = json.loads(filter)
-        filter.update({
-            "from_date": from_Date,
-            "to_date": to_Date
-        })
-        box_data = get_data(box, filter)
-        data.append({
-            "box": box,
-            "is_group": 1,
-            "indent": 0,
-        })
-        for d in box_data:
-            row = d.copy()
-            row["parent_box"] = box  # important!
-            row["indent"] = 1
-            row["is_group"] = 0
-            data.append(row)
-        box_summary = get_summary(box, box_data)
-        summary[box] = box_summary
-        
-    if filtered_box == "All":
-        summary[BoxKeyEnum.TOTAL_VAT_DUE.value] = get_summary_for_calculated_box_3(summary)
-        summary[BoxKeyEnum.NET_VAT_DUE.value] = get_summary_for_calculated_box_5(summary)
-        
-    return { "data": data, "summary": summary }
+    if box not in boxes:
+        frappe.throw(_("Invalid box: {0}").format(box))
+    if not box_setting:
+        frappe.throw(_("Box setting not found for box: {0}").format(box))
+
+    filter = copy.deepcopy(box_setting.get("filter"))
+    filter.update({
+        "company": company,
+        "from_date": from_date,
+        "to_date": to_date
+    })
+    box_data = get_data(box, filter)
+    box_summary = get_summary(box, box_data)
+    return {"data": box_data, "summary": box_summary}
 
 def get_box_filter_settings(company):
     if not company:
@@ -233,7 +209,7 @@ def get_summary(box_key, data):
              "currency": "GBP"
         }
 
-def get_summary_for_calculated_box_3(summary):
+def get_total_vat_due_box3_summary(summary):
     box_1_summary = summary.get(BoxKeyEnum.VAT_DUE_SALES.value)
     box_2_summary = summary.get(BoxKeyEnum.VAT_DUE_ACQUISITIONS.value)
     total = box_1_summary.get("value", 0.0) + box_2_summary.get("value", 0.0)
@@ -244,7 +220,7 @@ def get_summary_for_calculated_box_3(summary):
              "currency": "GBP"
         }	
     
-def get_summary_for_calculated_box_5(summary):
+def get_net_vat_due_box5_summary(summary):
     box_3_summary = summary.get(BoxKeyEnum.TOTAL_VAT_DUE.value)
     box_4_summary = summary.get(BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value)
     total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)		#TODO: Is this correct? Should it be box_3 - box_4?
@@ -279,7 +255,7 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 
     query = f"""
         SELECT
-            gle.name as name,
+            gle.name as gl_entry,
             gle.posting_date as posting_date,
             acc.account_type as account_type,
             acc.root_type as root_type,
@@ -306,7 +282,7 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
             itmtaxtempltdetail.tax_rate as item_level_tax_rate
 
         FROM `tabGL Entry` gle
-        INNER JOIN `tabAccount` acc ON	gle.account = acc.name
+        INNER JOIN `tabAccount` acc ON gle.account = acc.name
 
         -- Sales Invoice Related Joins
         LEFT JOIN `tabSales Invoice`  salinvo ON gle.voucher_type = 'Sales Invoice' AND gle.voucher_no = salinvo.name
@@ -356,7 +332,7 @@ def populate_item_level_tax_rate_and_tax_amount_for_row(row):
             tax_amount = flt(tax_amount, 2)  # Rounding to 2 decimal places
             row["tax_amount"] = tax_amount
     except Exception as e:
-        get_logger().error("Error while calculating tax for gl entry: {0}, vaoucher no: {1}\nError: {2}".format(row.get("name"), row.get("voucher_no"), frappe.get_traceback()))
+        get_logger().error("Error while calculating tax for gl entry: {0}, vaoucher no: {1}\nError: {2}".format(row.get("gl_entry"), row.get("voucher_no"), frappe.get_traceback()))
 
 def populate_taxes_and_charges_template_type_for_row(row):
     if not row["taxes_and_charges"]:
@@ -427,7 +403,7 @@ def calculate_total(data):
     total = 0.0
     if data:
         for row in data:
-            gl_entry_id = row.get("name")
+            gl_entry_id = row.get("gl_entry")
             if gl_entry_id not in seen_gl_entries:
                 seen_gl_entries.add(gl_entry_id)
                 credit = row.get("credit") or 0.0

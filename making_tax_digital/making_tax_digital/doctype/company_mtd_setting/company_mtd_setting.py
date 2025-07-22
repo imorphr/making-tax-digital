@@ -15,7 +15,25 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     update_filter_without_company_date_box_keys
 )
 
+
 class CompanyMTDSetting(Document):
+    @classmethod
+    def get_box_filter_settings(cls, company: str) -> Dict[str, Any]:
+        """
+        Returns the box filter settings for the given company.
+        If no settings exist, returns an empty dictionary.
+        """
+        if not company:
+            frappe.throw("Company must be specified to get box settings.")
+
+        doc = frappe.get_doc("Company MTD Setting", company)
+        if not doc:
+            frappe.throw(f"No MTD settings found for company '{company}'.")
+
+        doc.validate()
+        doc.ensure_filter_exists_for_each_box()
+        return doc.get_box_settings_as_dictionary()
+
     def before_validate(self):
         # Populate only if not set and the document is new
         if self.is_new() and not self.box_settings_json:
@@ -27,7 +45,8 @@ class CompanyMTDSetting(Document):
         self.ensure_box_settings_exists()
 
     def before_save(self):
-       self.sync_box_settings_html_from_json()  # Make box settings HTML field in sync with box settings json
+        # Make box settings HTML field in sync with box settings json
+        self.sync_box_settings_html_from_json()
 
     def ensure_single_settings_per_company(self):
         # Check if another settings document exists for this company
@@ -87,5 +106,6 @@ class CompanyMTDSetting(Document):
         """
         if not self.box_settings_json:
             return
-        
-        self.box_settings_html = render_settings_with_template(self.box_settings_json)
+
+        self.box_settings_html = render_settings_with_template(
+            self.box_settings_json)

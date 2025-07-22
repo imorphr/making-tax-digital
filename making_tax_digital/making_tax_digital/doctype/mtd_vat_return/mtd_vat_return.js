@@ -1,8 +1,129 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
+const VATReturnStatus = Object.freeze({
+    OPEN: "Open",
+    RETURN_PREPARED: "Return Prepared",
+    SENT_TO_HMRC: "Sent To HMRC",
+    FULFILLED: "Fulfilled"
+});
+
 frappe.ui.form.on("MTD VAT Return", {
     refresh(frm) {
-        frm.page.clear_primary_action();
+        set_form_actions(frm);
+        set_headline_message(frm);
+        toggle_sections(frm);
     },
 });
+
+function set_form_actions(frm) {
+    hide_standard_actions_if_submitted(frm);
+    set_prepare_return_action_if_open(frm);
+    set_view_return_action_if_applicable(frm);
+    set_regenerate_return_action_if_prepared(frm);
+}
+
+function hide_standard_actions_if_submitted(frm) {
+    if (frm.doc.docstatus === 1) {
+        frm.page.clear_secondary_action(); // hides Cancel
+    }
+}
+
+function set_prepare_return_action_if_open(frm) {
+    if (frm.doc.status === VATReturnStatus.OPEN) {
+        frm.page.clear_primary_action();
+        frm.page.set_primary_action(__("Prepare Return"), () => {
+            prepare_return(frm);
+        });
+    }
+}
+
+function set_regenerate_return_action_if_prepared(frm) {
+    if (frm.doc.status === VATReturnStatus.RETURN_PREPARED) {
+        frm.add_custom_button(__("Regenerate Return"), () => {
+            prepare_return(frm);
+        });
+    }
+}
+
+function set_view_return_action_if_applicable(frm) {
+    if (frm.doc.status === VATReturnStatus.RETURN_PREPARED) {
+        frm.add_custom_button(__("View Return"), () => {
+            navigate_to_return(frm);
+        });
+    }
+    // If the return is sent to HMRC or fulfilled, replace the primary action with "View Return"
+    if (frm.doc.status === VATReturnStatus.SENT_TO_HMRC || frm.doc.status === VATReturnStatus.FULFILLED) {
+        frm.page.clear_primary_action();
+        frm.page.set_primary_action(__("View Return"), () => {
+            navigate_to_return(frm);
+        });
+    }
+}
+
+function toggle_sections(frm) {
+    toggle_box_data_section(frm);
+    toggle_box_settings_section(frm);
+}
+
+function toggle_box_data_section(frm) {
+    if (frm.doc.status === VATReturnStatus.OPEN) {
+        frm.set_df_property("return_data_section", "hidden", true);
+    } else {
+        frm.set_df_property("return_data_section", "hidden", false);
+    }
+}
+
+function toggle_box_settings_section(frm) {
+    if (frm.doc.status === VATReturnStatus.OPEN) {
+        frm.set_df_property("box_setup_when_return_prepared_section", "hidden", true);
+    } else {
+        frm.set_df_property("box_setup_when_return_prepared_section", "hidden", false);
+        show_box_settings(frm);
+    }
+}
+
+function show_box_settings(frm) {
+    frm.fields_dict.box_settings_html.$wrapper.html(frm.doc.box_settings_html);
+}
+
+function set_headline_message(frm) {
+    frm.dashboard.set_headline(null); // first of all clear
+    if (frm.doc.status === VATReturnStatus.OPEN) {
+        frm.dashboard.set_headline(
+            __("This VAT Return is open. Click 'Prepare Return' to generate your return details.")
+        );
+    } else if (frm.doc.status === VATReturnStatus.RETURN_PREPARED) {
+        frm.dashboard.set_headline(
+            __("Review the generated return, then submit it to HMRC if everything looks correct.")
+        );
+    } else if (frm.doc.status === VATReturnStatus.SENT_TO_HMRC) {
+        frm.dashboard.set_headline(
+            __("This VAT Return has already been submitted to HMRC.")
+        );
+    }
+}
+
+function prepare_return(frm) {
+    frappe.call({
+        method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.prepare_return",
+        args: {
+            return_name: frm.doc.name,
+        },
+        callback: function (r) {
+            frappe.msgprint(__("VAT Return prepared. Please review it and after that submit it to HMRC."));
+            frm.reload_doc();
+        },
+        error: function (r) {
+            frappe.throw(r.exception);
+        }
+    });
+}
+
+function navigate_to_return(frm) {
+    frappe.set_route("List", "MTD VAT Return Entry", {
+        filters: {
+            "mtd_vat_return": frm.doc.name
+        }
+    });
+}

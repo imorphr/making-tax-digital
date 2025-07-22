@@ -17,8 +17,8 @@ frappe.listview_settings['MTD VAT Return'] = {
     get_indicator: function (doc) {
         const statusMap = {
             "Open": ["Open", "red"],
-            "Return Prepared": ["Return Prepared", "blue"],
-            "Sent To HMRC": ["Sent To HMRC", "orange"],
+            "Return Prepared": ["Return Prepared", "yellow"],
+            "Sent To HMRC": ["Sent To HMRC", "blue"],
             "Fulfilled": ["Fulfilled", "green"]
         };
 

@@ -7,11 +7,29 @@
  "field_order": [
   "company",
   "period_key",
-  "start",
-  "end",
-  "due",
+  "column_break_ugez",
   "status",
+  "section_break_lxrt",
+  "start",
+  "due",
+  "column_break_hqdp",
+  "end",
   "received",
+  "return_data_section",
+  "vat_due_sales",
+  "total_vat_due",
+  "net_vat_due",
+  "total_value_purchases_ex_vat",
+  "total_acquisitions_ex_vat",
+  "column_break_eipw",
+  "vat_due_acquisitions",
+  "vat_reclaimed_curr_period",
+  "total_value_sales_ex_vat",
+  "total_value_goods_supplied_ex_vat",
+  "box_setup_when_return_prepared_section",
+  "box_settings_json",
+  "box_settings_html",
+  "section_break_wqbd",
   "source_json",
   "amended_from"
  ],
@@ -91,13 +109,111 @@
    "read_only": 1,
    "reqd": 1,
    "search_index": 1
+  },
+  {
+   "fieldname": "box_setup_when_return_prepared_section",
+   "fieldtype": "Section Break",
+   "label": "Box Setup When Return Prepared"
+  },
+  {
+   "fieldname": "box_settings_json",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Box Settings Json",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "box_settings_html",
+   "fieldtype": "Text Editor",
+   "label": "Box Settings",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ugez",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_lxrt",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_hqdp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_wqbd",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "return_data_section",
+   "fieldtype": "Section Break",
+   "label": "Return Data"
+  },
+  {
+   "fieldname": "column_break_eipw",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vat_due_sales",
+   "fieldtype": "Currency",
+   "label": "VAT Due Sales (Box 1)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vat_due_acquisitions",
+   "fieldtype": "Currency",
+   "label": "VAT Due Acquisitions (Box 2)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_vat_due",
+   "fieldtype": "Currency",
+   "label": "Total VAT Due (Box 3)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "vat_reclaimed_curr_period",
+   "fieldtype": "Currency",
+   "label": "VAT Reclaimed Current Period (Box 4)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "net_vat_due",
+   "fieldtype": "Currency",
+   "label": "Net Vat Due (Box 5)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_value_sales_ex_vat",
+   "fieldtype": "Currency",
+   "label": "Total Value Sales Excluding VAT (Box 6)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_value_purchases_ex_vat",
+   "fieldtype": "Currency",
+   "label": "Total Value Purchases Excluding VAT (Box 7)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_value_goods_supplied_ex_vat",
+   "fieldtype": "Currency",
+   "label": "Total Value Goods Supplied Excluding VAT (Box 8)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_acquisitions_ex_vat",
+   "fieldtype": "Currency",
+   "label": "Total Acquisitions Excluding VAT (Box 9)",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-07-17 11:06:49.668912",
+ "modified": "2025-07-22 14:55:06.821830",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return",
