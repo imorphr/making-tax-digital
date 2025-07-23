@@ -38,7 +38,7 @@ function register_edit_filter_handler(frm) {
 
 function handle_filter_edit(key, frm) {
     filter = prepare_filter_route_argument_for_report(key, frm);
-    frappe.set_route("query-report", "Tax Ledger", filter);
+    frappe.set_route("query-report", "MTD Box Setting Report", filter);
 }
 
 function prepare_filter_route_argument_for_report(key, frm) {

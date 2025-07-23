@@ -1,7 +1,7 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
-frappe.query_reports["Tax Ledger"] = {
+frappe.query_reports["MTD Box Setting Report"] = {
     filters: get_filters(),
 
     onload: function (report) {
@@ -125,4 +125,3 @@ function validate_before_save(filters) {
         });
     }
 }
-
