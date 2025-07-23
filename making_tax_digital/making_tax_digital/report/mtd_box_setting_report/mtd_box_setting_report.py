@@ -7,7 +7,7 @@ from frappe.utils import flt
 from frappe import _
 
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import get_box_label_with_box_number
-from making_tax_digital.making_tax_digital.report.tax_ledger.vat_report_utils import (
+from making_tax_digital.making_tax_digital.report.mtd_box_setting_report.vat_report_utils import (
     get_columns_for_box_setting_report,
     get_data, get_summary
 )
