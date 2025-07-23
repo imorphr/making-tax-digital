@@ -186,10 +186,11 @@
   }
  ],
  "grid_page_length": 50,
+ "in_create": 1,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-07-22 09:24:46.690244",
+ "modified": "2025-07-23 10:10:14.731318",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return Entry",
