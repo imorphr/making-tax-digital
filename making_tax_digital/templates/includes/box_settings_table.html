@@ -3,7 +3,9 @@
         <tr>
             <th>Box</th>
             <th>Value</th>
+            {% if not read_only %}
             <th></th>
+            {% endif %}
         </tr>
     </thead>
     <tbody>
@@ -30,6 +32,7 @@
                 {{ setting.calculation_description or "" }}
                 {% endif %}
             </td>
+            {% if not read_only %}
             <td style="text-align:center;">
                 {% if setting.type == "FETCH" %}
                 <a href="#" data-box-key="{{ key }}" class="edit-box-setting" title="Edit">
@@ -39,6 +42,7 @@
                 </a>
                 {% endif %}
             </td>
+            {% endif %}
         </tr>
         {% endfor %}
     </tbody>

@@ -5,8 +5,11 @@ from typing import List, TypedDict, Literal, Dict, Any, Optional, Union, cast
 
 import frappe
 
-# Enum version (for iteration, UI, export, etc.)
+
 class BoxKeyEnum(str, Enum):
+    '''
+    Enum version (for iteration, UI, export, etc.)
+    '''
     VAT_DUE_SALES = "vatDueSales"
     VAT_DUE_ACQUISITIONS = "vatDueAcquisitions"
     TOTAL_VAT_DUE = "totalVatDue"
@@ -16,6 +19,7 @@ class BoxKeyEnum(str, Enum):
     TOTAL_VALUE_PURCHASES_EX_VAT = "totalValuePurchasesExVAT"
     TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT = "totalValueGoodsSuppliedExVAT"
     TOTAL_ACQUISITIONS_EX_VAT = "totalAcquisitionsExVAT"
+
 
 # Literal version (for type-safe function signatures)
 # Note: Here keys should match the entries in BoxKeyEnum
@@ -33,6 +37,7 @@ BoxKey = Literal[
 
 BoxType = Literal["FETCH", "CALCULATE"]
 
+
 class BoxSetting(TypedDict):
     box: str
     label: str
@@ -40,6 +45,7 @@ class BoxSetting(TypedDict):
     type: BoxType
     filter: Optional[Dict[str, Any]]
     calculation_description: Optional[str]
+
 
 def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
     return {
@@ -117,6 +123,7 @@ def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
         }
     }
 
+
 def update_filter(
     settings: Union[str, Dict[BoxKey, BoxSetting]],
     key: BoxKey,
@@ -146,6 +153,7 @@ def update_filter(
     settings[key]["filter"] = cleaned_filter
     return settings
 
+
 def update_filter_without_company_date_box_keys(
     settings: Union[str, Dict[BoxKey, BoxSetting]],
     key: BoxKey,
@@ -159,23 +167,23 @@ def update_filter_without_company_date_box_keys(
         exclude_filter_keys=["from_date", "to_date", "box_key", "company"]
     )
 
-def render_settings_with_template(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> str:
+
+def render_settings_with_template(settings: Union[str, Dict[BoxKey, BoxSetting]], read_only=False) -> str:
     settings = ensure_settings_dict(settings)
     return frappe.render_template("making_tax_digital/templates/includes/box_settings_table.html", {
-        "settings": settings
+        "settings": settings,
+        "read_only": read_only
     })
 
-def get_required_box_values(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> List[str]:
-    settings = ensure_settings_dict(settings)
-    excluded_keys = {"totalVatDue", "netVatDue"}
 
-    boxes = [
-        setting["box"]
-        for key, setting in settings.items()
-        if key not in excluded_keys
-    ]
+def get_required_box_values() -> List[BoxKey]:
+    settings = get_default_box_settings()
+
+    boxes = [key for key, setting in settings.items() if setting["type"]
+             == "FETCH"]
 
     return sorted(boxes)
+
 
 def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> None:
     """Raise ValidationError if any BoxKey is missing from the given settings dict."""
@@ -187,8 +195,10 @@ def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSetting]]
 
     if missing:
         missing_str = ", ".join(sorted(missing))
-        raise frappe.ValidationError(f"Missing box settings for keys: {missing_str}")
-    
+        raise frappe.ValidationError(
+            f"Missing box settings for keys: {missing_str}")
+
+
 def ensure_filter_exists_for_each_box(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> None:
     """Raise ValidationError if any FETCH-type box is missing a valid filter."""
     settings = ensure_settings_dict(settings)
@@ -198,13 +208,15 @@ def ensure_filter_exists_for_each_box(settings: Union[str, Dict[BoxKey, BoxSetti
                 raise frappe.ValidationError(
                     f"Missing or invalid filter for box '{key}' ({setting['box']}). A non-empty filter is required for FETCH-type boxes."
                 )
-            
+
+
 def clone_box_settings(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> Dict[str, BoxSetting]:
     """Return a deep copy of the settings dict so the original remains unmodified."""
     if isinstance(settings, str):
         # Already fresh dict from deserialization
         return ensure_settings_dict(settings)
     return copy.deepcopy(settings)
+
 
 def get_box_setting(settings: Union[str, Dict[BoxKey, BoxSetting]], key: BoxKey) -> BoxSetting:
     """Return a deep copy of the box setting for the given key."""
@@ -213,13 +225,16 @@ def get_box_setting(settings: Union[str, Dict[BoxKey, BoxSetting]], key: BoxKey)
         raise KeyError(f"Box key '{key}' not found in settings")
     return copy.deepcopy(settings[key])
 
+
 def get_box_label(key: BoxKey) -> str:
     default_settings = get_default_box_settings()
     return default_settings[key]["label"]
 
+
 def get_box_label_with_box_number(key: BoxKey) -> str:
     default_settings = get_default_box_settings()
     return f"{default_settings[key]['label']} ({default_settings[key]['box']})"
+
 
 def ensure_settings_dict(
     settings: Union[str, Dict[BoxKey, BoxSetting]]
@@ -229,6 +244,7 @@ def ensure_settings_dict(
         parsed = json.loads(settings)
         return cast(Dict[BoxKey, BoxSetting], parsed)
     return settings
+
 
 def ensure_filter_dict(
     filter: Union[str, Dict[str, Any]]

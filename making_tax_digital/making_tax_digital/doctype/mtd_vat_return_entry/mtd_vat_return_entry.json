@@ -1,0 +1,217 @@
+{
+ "actions": [],
+ "autoname": "prompt",
+ "creation": "2025-07-21 12:49:34.203140",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "mtd_vat_return",
+  "box",
+  "gl_entry",
+  "posting_date",
+  "account_type",
+  "root_type",
+  "account",
+  "debit",
+  "credit",
+  "company",
+  "voucher_type",
+  "voucher_subtype",
+  "voucher_no",
+  "taxes_and_charges_template_type",
+  "taxes_and_charges",
+  "tax_category",
+  "item_code",
+  "item_name",
+  "qty",
+  "rate",
+  "amount",
+  "item_tax_template",
+  "invoice_level_tax_rate",
+  "item_level_tax_rate",
+  "tax_rate",
+  "tax_amount",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "box",
+   "fieldtype": "Data",
+   "label": "Box"
+  },
+  {
+   "fieldname": "gl_entry",
+   "fieldtype": "Link",
+   "label": "GL Entry",
+   "options": "GL Entry"
+  },
+  {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date"
+  },
+  {
+   "fieldname": "account_type",
+   "fieldtype": "Data",
+   "label": "Account Type"
+  },
+  {
+   "fieldname": "root_type",
+   "fieldtype": "Data",
+   "label": "Root Type"
+  },
+  {
+   "fieldname": "account",
+   "fieldtype": "Link",
+   "label": "Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "debit",
+   "fieldtype": "Currency",
+   "label": "Debit"
+  },
+  {
+   "fieldname": "credit",
+   "fieldtype": "Currency",
+   "label": "Credit"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company"
+  },
+  {
+   "fieldname": "voucher_type",
+   "fieldtype": "Link",
+   "label": "Voucher Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "voucher_subtype",
+   "fieldtype": "Small Text",
+   "label": "Voucher Subtype"
+  },
+  {
+   "fieldname": "voucher_no",
+   "fieldtype": "Dynamic Link",
+   "label": "Voucher No",
+   "options": "voucher_type"
+  },
+  {
+   "fieldname": "taxes_and_charges_template_type",
+   "fieldtype": "Link",
+   "label": "Taxes And Charges Template Type",
+   "options": "DocType"
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item Code",
+   "options": "Item"
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name"
+  },
+  {
+   "fieldname": "rate",
+   "fieldtype": "Currency",
+   "label": "Rate"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount"
+  },
+  {
+   "fieldname": "item_tax_template",
+   "fieldtype": "Link",
+   "label": "Item Tax Template",
+   "options": "Item Tax Template"
+  },
+  {
+   "fieldname": "tax_rate",
+   "fieldtype": "Float",
+   "label": "Tax Rate"
+  },
+  {
+   "fieldname": "tax_amount",
+   "fieldtype": "Currency",
+   "label": "Tax Amount"
+  },
+  {
+   "fieldname": "taxes_and_charges",
+   "fieldtype": "Dynamic Link",
+   "label": "Taxes And Charges Template",
+   "options": "taxes_and_charges_template_type"
+  },
+  {
+   "fieldname": "tax_category",
+   "fieldtype": "Data",
+   "label": "Tax Category"
+  },
+  {
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Quantity"
+  },
+  {
+   "fieldname": "invoice_level_tax_rate",
+   "fieldtype": "Float",
+   "label": "Invoice Level Tax Rate"
+  },
+  {
+   "fieldname": "item_level_tax_rate",
+   "fieldtype": "Float",
+   "label": "Item Level Tax Rate"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "MTD VAT Return Entry",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "mtd_vat_return",
+   "fieldtype": "Link",
+   "label": "MTD VAT Return",
+   "options": "MTD VAT Return"
+  }
+ ],
+ "grid_page_length": 50,
+ "in_create": 1,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2025-07-23 10:10:14.731318",
+ "modified_by": "Administrator",
+ "module": "Making Tax Digital",
+ "name": "MTD VAT Return Entry",
+ "naming_rule": "Set by user",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
