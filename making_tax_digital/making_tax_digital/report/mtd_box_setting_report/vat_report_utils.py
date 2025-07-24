@@ -6,7 +6,7 @@ from frappe.query_builder import Criterion
 from frappe.utils.data import flt
 
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number, get_box_number
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 
 def get_columns_for_box_setting_report(filter):
@@ -18,29 +18,41 @@ def get_columns_for_vat_return_report(filter):
 def get_columns(filter):
     columns = [
         {
-            "label": _("Box"),
-            "fieldname": "box",
+            "label": _("Box Key"),
+            "fieldname": "box_key",
+            "fieldtype": "Data",
+            "width": 230
+        },
+        {
+            "label": _("Box No"),
+            "fieldname": "box_number",
             "fieldtype": "Data",
             "width": 80
+        },
+        {
+            "label": _("Box Desc"),
+            "fieldname": "box_description",
+            "fieldtype": "Data",
+            "width": 250
         },
         {
             "label": _("GL Entry"),
             "fieldname": "gl_entry",
             "fieldtype": "Link",
             "options": "GL Entry",
-            "width": 100
+            "width": 200
         },
         {
             "label": _("Posting Date"),
             "fieldname": "posting_date",
             "fieldtype": "Date",
-            "width": 100
+            "width": 130
         },
         {
             "label": _("Account Type"),
             "fieldname": "account_type",
             "fieldtype": "Data",
-            "width": 100,
+            "width": 120,
         },
         {
             "label": _("Root Type"),
@@ -53,7 +65,7 @@ def get_columns(filter):
             "fieldname": "account",
             "fieldtype": "Link",
             "options": "Account",
-            "width": 180,
+            "width": 200,
         },
         {
             "label": _("Debit"),
@@ -78,46 +90,46 @@ def get_columns(filter):
             "label": _("Voucher Type"),
             "fieldname": "voucher_type",
             "fieldtype": "Data",
-            "width": 100,
+            "width": 150,
         },
         {
             "label": _("Voucher Subtype"),
             "fieldname": "voucher_subtype",
             "fieldtype": "Small Text",
-            "width": 100,
+            "width": 150,
         },
         {
             "label": _("Voucher No"),
             "fieldname": "voucher_no",
             "fieldtype": "Dynamic Link",
             "options": "voucher_type",
-            "width": 180,
+            "width": 200,
         },
         {
             "label": _("Taxes And Charges Template"),
             "fieldname": "taxes_and_charges",
             "fieldtype": "Dynamic Link",
             "options": "taxes_and_charges_template_type",
-            "width": 100,
+            "width": 200,
         },
         {
             "label": _("Taxes And Charges Template Type"),
             "fieldname": "taxes_and_charges_template_type",
             "fieldtype": "Data",
-            "width": 100,
+            "width": 200,
         },
         {
             "label": _("Tax Category"),
             "fieldname": "tax_category",
             "fieldtype": "Data",
-            "width": 100,
+            "width": 130,
         },
         {
             "label": _("Item Code"),
             "fieldname": "item_code",
             "fieldtype": "Link",
             "options": "Item",
-            "width": 100,
+            "width": 150,
         },
         {
             "label": _("Item Name"),
@@ -141,14 +153,14 @@ def get_columns(filter):
             "label": _("Amount"),
             "fieldname": "amount",
             "fieldtype": "Float",
-            "width": 100,
+            "width": 130,
         },
         {
             "label": _("Item Tax Template"),
             "fieldname": "item_tax_template",
             "fieldtype": "Link",
             "options": "Item Tax Template",
-            "width": 100,
+            "width": 200,
         },
         {
             "label": _("Tax Rate"),
@@ -160,7 +172,7 @@ def get_columns(filter):
             "label": _("Tax Amount"),
             "fieldname": "tax_amount",
             "fieldtype": "Float",
-            "width": 100,
+            "width": 130,
         }
     ]
     return columns
@@ -395,8 +407,12 @@ def get_accounts_with_children(accounts):
     return frappe.qb.from_(doctype).select(doctype.name).where(Criterion.any(conditions)).run(pluck=True)
 
 def add_box_number(data, box):
+    box_description = get_box_label_with_box_number(box)
+    box_number = get_box_number(box)
     for row in data:
-        row["box"] = box
+        row["box_key"] = box
+        row["box_number"] = box_number
+        row["box_description"] = box_description
     return data
 
 def calculate_total(data):

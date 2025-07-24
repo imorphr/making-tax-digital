@@ -5,40 +5,51 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "section_break_pxte",
   "mtd_vat_return",
-  "box",
-  "gl_entry",
-  "posting_date",
-  "account_type",
-  "root_type",
-  "account",
-  "debit",
-  "credit",
+  "box_number",
+  "box_description",
+  "amended_from",
+  "column_break_nevs",
   "company",
+  "box_key",
+  "gl_entry_section",
+  "gl_entry",
+  "credit",
+  "column_break_phus",
+  "posting_date",
+  "debit",
+  "account_section",
+  "account",
+  "root_type",
+  "column_break_vzny",
+  "account_type",
+  "voucher_section",
+  "voucher_no",
+  "column_break_bjhy",
   "voucher_type",
   "voucher_subtype",
-  "voucher_no",
-  "taxes_and_charges_template_type",
-  "taxes_and_charges",
-  "tax_category",
+  "section_break_slqf",
   "item_code",
-  "item_name",
   "qty",
-  "rate",
   "amount",
+  "column_break_thwb",
+  "item_name",
+  "rate",
+  "tax_template_section",
+  "taxes_and_charges",
+  "taxes_and_charges_template_type",
   "item_tax_template",
+  "column_break_hsip",
+  "tax_category",
+  "tax_section",
   "invoice_level_tax_rate",
-  "item_level_tax_rate",
   "tax_rate",
-  "tax_amount",
-  "amended_from"
+  "column_break_tpjq",
+  "item_level_tax_rate",
+  "tax_amount"
  ],
  "fields": [
-  {
-   "fieldname": "box",
-   "fieldtype": "Data",
-   "label": "Box"
-  },
   {
    "fieldname": "gl_entry",
    "fieldtype": "Link",
@@ -183,6 +194,82 @@
    "fieldtype": "Link",
    "label": "MTD VAT Return",
    "options": "MTD VAT Return"
+  },
+  {
+   "fieldname": "box_description",
+   "fieldtype": "Data",
+   "label": "Box Desc"
+  },
+  {
+   "fieldname": "section_break_pxte",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_nevs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gl_entry_section",
+   "fieldtype": "Section Break",
+   "label": "GL Entry"
+  },
+  {
+   "fieldname": "column_break_phus",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "account_section",
+   "fieldtype": "Section Break",
+   "label": "Account"
+  },
+  {
+   "fieldname": "column_break_vzny",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "voucher_section",
+   "fieldtype": "Section Break",
+   "label": "Voucher"
+  },
+  {
+   "fieldname": "column_break_bjhy",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_break_slqf",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "column_break_thwb",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tax_template_section",
+   "fieldtype": "Section Break",
+   "label": "Tax Template"
+  },
+  {
+   "fieldname": "column_break_hsip",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tax_section",
+   "fieldtype": "Section Break",
+   "label": "Tax"
+  },
+  {
+   "fieldname": "column_break_tpjq",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "box_number",
+   "fieldtype": "Data",
+   "label": "Box No"
+  },
+  {
+   "fieldname": "box_key",
+   "fieldtype": "Data",
+   "label": "Box Key"
   }
  ],
  "grid_page_length": 50,
@@ -190,7 +277,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-07-23 10:10:14.731318",
+ "modified": "2025-07-24 11:50:56.444379",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return Entry",

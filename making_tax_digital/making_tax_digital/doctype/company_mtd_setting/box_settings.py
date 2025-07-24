@@ -231,6 +231,11 @@ def get_box_label(key: BoxKey) -> str:
     return default_settings[key]["label"]
 
 
+def get_box_number(key: BoxKey) -> str:
+    default_settings = get_default_box_settings()
+    return default_settings[key]["box"]
+
+
 def get_box_label_with_box_number(key: BoxKey) -> str:
     default_settings = get_default_box_settings()
     return f"{default_settings[key]['label']} ({default_settings[key]['box']})"
