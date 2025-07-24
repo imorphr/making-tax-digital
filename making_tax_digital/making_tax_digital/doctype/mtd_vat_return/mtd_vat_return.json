@@ -31,7 +31,17 @@
   "box_settings_html",
   "section_break_wqbd",
   "source_json",
-  "amended_from"
+  "amended_from",
+  "submission_receipt_section",
+  "receipt_id",
+  "processing_date",
+  "charge_ref_number",
+  "form_bundle_number",
+  "column_break_gsjt",
+  "receipt_timestamp",
+  "payment_indicator",
+  "correlation_id",
+  "submission_receipt_json"
  ],
  "fields": [
   {
@@ -207,6 +217,64 @@
    "fieldtype": "Currency",
    "label": "Total Acquisitions Excluding VAT (Box 9)",
    "read_only": 1
+  },
+  {
+   "fieldname": "submission_receipt_section",
+   "fieldtype": "Section Break",
+   "label": "Submission Receipt"
+  },
+  {
+   "fieldname": "correlation_id",
+   "fieldtype": "Data",
+   "label": "Correlation Id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipt_id",
+   "fieldtype": "Data",
+   "label": "Receipt Id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "receipt_timestamp",
+   "fieldtype": "Data",
+   "label": "Receipt Timestamp",
+   "read_only": 1
+  },
+  {
+   "fieldname": "processing_date",
+   "fieldtype": "Data",
+   "label": "Processing Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "form_bundle_number",
+   "fieldtype": "Data",
+   "label": "Form Bundle Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "payment_indicator",
+   "fieldtype": "Data",
+   "label": "Payment Indicator",
+   "read_only": 1
+  },
+  {
+   "fieldname": "charge_ref_number",
+   "fieldtype": "Data",
+   "label": "Charge Ref Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "submission_receipt_json",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Submission Receipt JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_gsjt",
+   "fieldtype": "Column Break"
   }
  ],
  "grid_page_length": 50,
@@ -214,7 +282,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-07-23 09:08:45.046339",
+ "modified": "2025-07-24 09:27:11.478976",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return",

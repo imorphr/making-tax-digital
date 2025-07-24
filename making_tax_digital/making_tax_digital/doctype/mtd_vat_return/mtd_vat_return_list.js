@@ -52,6 +52,7 @@ function sync_hmrc_obligations(listview) {
 
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations",
+        headers: window.making_tax_digital.MTDUtils.getMTDHeaders(),
         callback: function (r) {
             show_sync_summary_dialog(r.message)
             buttonManager.resetToNormal();
@@ -63,8 +64,7 @@ function sync_hmrc_obligations(listview) {
         always: function (r) {
             buttonManager.removeSpinner();
             buttonManager.enable();
-        },
-        headers: window.making_tax_digital.MTDUtils.getMTDHeaders()
+        }
     });
 }
 

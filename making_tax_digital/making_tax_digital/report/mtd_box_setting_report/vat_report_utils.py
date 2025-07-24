@@ -220,16 +220,17 @@ def get_total_vat_due_box3_summary(summary):
              "currency": "GBP"
         }	
     
+#TODO: Need to check this calculation and get more understanding about nature of positive and negative amounts
 def get_net_vat_due_box5_summary(summary):
     box_3_summary = summary.get(BoxKeyEnum.TOTAL_VAT_DUE.value)
     box_4_summary = summary.get(BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value)
-    total = box_3_summary.get("value", 0.0) + box_4_summary.get("value", 0.0)		#TODO: Is this correct? Should it be box_3 - box_4?
+    total = abs(box_3_summary.get("value", 0.0) - box_4_summary.get("value", 0.0))		#TODO: Is this correct? Should it be box_3 - box_4?
     return {
             "label": f"{BoxKeyEnum.NET_VAT_DUE.value}",
             "value": total,
             "datatype": "Currency",
              "currency": "GBP"
-        }	
+        }
 
 # This method populate item level tax by taking rate from item level or invoice level tax template rate.
 # Item level tax template rate is given precedence over invoice level tax template rate.

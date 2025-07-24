@@ -1,6 +1,8 @@
+import json
+from typing import Any, Dict
 import frappe
 
-from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse
+from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse, VATReturnSubmissionReceipt
 from making_tax_digital.api.mtd.http_client import HTTPClient
 from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.hmrc_config import HMRCConfigFactory
@@ -140,7 +142,7 @@ class HMRCVATClient:
 
     # TODO: HMRC needs that money values should have at most 2 decimal points. So how can we ensure that?
     # TODO: Handle case for 2 zeroed decimal places too for keys like totalValueSalesExVAT, totalValuePurchasesExVAT
-    def submit_tax_return(self, return_data):
+    def submit_tax_return(self, return_data) -> VATReturnSubmissionReceipt:
         required_keys = {
             "periodKey": str,
             "vatDueSales": (int, float),
@@ -166,7 +168,34 @@ class HMRCVATClient:
                 raise TypeError(f"Invalid type for '{key}': expected {expected_type}, got {type(value)}")
 
         url = self.get_endpoint_uri(self.END_POINT_SUBMIT_VAT_RETURN.format(vrn=self.vrn))
-        return self.http_client.post(url, return_data)
+        return_receipt_raw = self.http_client.post(url, return_data, return_full_response=True)
+        return self.parse_submit_vat_return_receipt(return_receipt_raw)
+
+    def parse_submit_vat_return_receipt(self, return_receipt_raw: Dict[str, Any]) -> VATReturnSubmissionReceipt:
+        headers = return_receipt_raw.get("headers", {})
+        body = return_receipt_raw.get("body", {})
+
+        receipt_json = {
+            "headers": {
+                "X-CorrelationId": headers.get("X-CorrelationId") or headers.get("X-CorrelationID") or headers.get("X-Correlationid"), 
+                "Receipt-Id": headers.get("Receipt-ID") or headers.get("Receipt-Id") or headers.get("Receipt-id"), 
+                "Receipt-Timestamp": headers.get("Receipt-Timestamp")
+            },
+            "body": body
+        }
+
+        receipt: VATReturnSubmissionReceipt = {
+            "receipt_json": frappe.as_json(receipt_json),
+            "correlation_id": receipt_json.get("headers").get("X-CorrelationId"),
+            "receipt_id": receipt_json.get("headers").get("Receipt-Id"),
+            "receipt_timestamp": receipt_json.get("headers").get("Receipt-Timestamp"),
+            "processing_date": body.get("processingDate"),
+            "form_bundle_number": body.get("formBundleNumber"),
+            "payment_indicator": body.get("paymentIndicator"),
+            "charge_ref_number": body.get("chargeRefNumber")
+        }
+    
+        return receipt
 
     def fetch_tax_return(self, period_key):
         if not period_key:
