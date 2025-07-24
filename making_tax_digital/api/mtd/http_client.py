@@ -36,15 +36,18 @@ class HTTPClient:
     def get(self, url, version="1.0", params=None, include_fraud_prevention_headers=True):
         headers = self.get_headers(version, include_fraud_prevention_headers)
         response = requests.get(url, headers=headers, params=params)
-        if response.status_code in [200, 201]:
-            return response.json()
+        if response.status_code >= 200 and response.status_code < 300:
+            return response.json()                      #Successful response
         self._raise_hmrc_api_error(response)
 
-    def post(self, url, data, version="1.0", params=None, include_fraud_prevention_headers=True):
+    def post(self, url, data, version="1.0", params=None, include_fraud_prevention_headers=True, return_full_response=False):
         headers = self.get_headers(version, include_fraud_prevention_headers)
         response = requests.post(url, json=data, headers=headers, params=params)
-        if response.status_code in [200, 201]:
-            return response.json()
+        if response.status_code >= 200 and response.status_code < 300:
+            body = response.json()                      #Successful response     
+            if return_full_response:
+                return {"status_code": response.status_code, "headers": dict(response.headers), "body": body}
+            return body
         self._raise_hmrc_api_error(response)
 
     def _raise_hmrc_api_error(self, response):

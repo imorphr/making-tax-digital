@@ -9,8 +9,17 @@ def prepare_return(return_name: str):
     
     Args:
         return_name (str): Name of the MTD VAT Return document.
-        from_date (str): Start date of the return period (in YYYY-MM-DD format).
-        to_date (str): End date of the return period (in YYYY-MM-DD format).
     """
     doc = frappe.get_doc("MTD VAT Return", return_name)
     doc.prepare_return()
+
+@frappe.whitelist()
+def send_vat_return_to_hmrc(return_name: str):
+    """
+    Sends the MTD VAT Return to HMRC.
+    
+    Args:
+        return_name (str): Name of the MTD VAT Return document.
+    """
+    doc = frappe.get_doc("MTD VAT Return", return_name)
+    doc.send_vat_return_to_hmrc()

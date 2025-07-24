@@ -9,6 +9,10 @@ const VATReturnStatus = Object.freeze({
 });
 
 frappe.ui.form.on("MTD VAT Return", {
+    onload: function (listview) {
+        frappe.require('/assets/making_tax_digital/js/mtd_utils.js', () => { console.log("MTDUtils loaded. This util is needed to prepare HMRC fraud prevention headers.") });
+    },
+
     refresh(frm) {
         set_form_actions(frm);
         set_headline_message(frm);
@@ -19,6 +23,7 @@ frappe.ui.form.on("MTD VAT Return", {
 function set_form_actions(frm) {
     hide_standard_actions_if_submitted(frm);
     set_prepare_return_action_if_open(frm);
+    set_custom_submit_action_if_return_prepared(frm);
     set_view_return_action_if_applicable(frm);
     set_regenerate_return_action_if_prepared(frm);
 }
@@ -34,6 +39,15 @@ function set_prepare_return_action_if_open(frm) {
         frm.page.clear_primary_action();
         frm.page.set_primary_action(__("Prepare Return"), () => {
             prepare_return(frm);
+        });
+    }
+}
+
+function set_custom_submit_action_if_return_prepared(frm) {
+    if (frm.doc.status === VATReturnStatus.RETURN_PREPARED) {
+        frm.page.clear_primary_action();
+        frm.page.set_primary_action(__("Submit to HMRC"), () => {
+            submit_return_to_hmrc(frm);
         });
     }
 }
@@ -64,23 +78,25 @@ function set_view_return_action_if_applicable(frm) {
 function toggle_sections(frm) {
     toggle_box_data_section(frm);
     toggle_box_settings_section(frm);
+    toggle_submission_receipt_section(frm);
 }
 
 function toggle_box_data_section(frm) {
-    if (frm.doc.status === VATReturnStatus.OPEN) {
-        frm.set_df_property("return_data_section", "hidden", true);
-    } else {
-        frm.set_df_property("return_data_section", "hidden", false);
-    }
+    is_hidden = frm.doc.status === VATReturnStatus.OPEN;
+    frm.set_df_property("return_data_section", "hidden", is_hidden);
 }
 
 function toggle_box_settings_section(frm) {
-    if (frm.doc.status === VATReturnStatus.OPEN) {
-        frm.set_df_property("box_setup_when_return_prepared_section", "hidden", true);
-    } else {
-        frm.set_df_property("box_setup_when_return_prepared_section", "hidden", false);
+    is_hidden = frm.doc.status === VATReturnStatus.OPEN;
+    frm.set_df_property("box_setup_when_return_prepared_section", "hidden", is_hidden);
+    if (!is_hidden) {
         show_box_settings(frm);
     }
+}
+
+function toggle_submission_receipt_section(frm) {
+    is_hidden = frm.doc.status !== VATReturnStatus.SENT_TO_HMRC && frm.doc.status !== VATReturnStatus.FULFILLED;
+    frm.set_df_property("submission_receipt_section", "hidden", is_hidden);
 }
 
 function show_box_settings(frm) {
@@ -113,9 +129,20 @@ function prepare_return(frm) {
         callback: function (r) {
             frappe.msgprint(__("VAT Return prepared. Please review it and after that submit it to HMRC."));
             frm.reload_doc();
+        }
+    });
+}
+
+function submit_return_to_hmrc(frm) {
+    frappe.call({
+        method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.send_vat_return_to_hmrc",
+        headers: window.making_tax_digital.MTDUtils.getMTDHeaders(),
+        args: {
+            return_name: frm.doc.name,
         },
-        error: function (r) {
-            frappe.throw(r.exception);
+        callback: function (r) {
+            frappe.msgprint(__("VAT Return submitted to HMRC."));
+            frm.reload_doc();
         }
     });
 }

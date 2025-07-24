@@ -182,7 +182,7 @@ def get_required_box_values() -> List[BoxKey]:
     boxes = [key for key, setting in settings.items() if setting["type"]
              == "FETCH"]
 
-    return sorted(boxes)
+    return sorted(boxes, key=lambda key: settings[key]["box"])
 
 
 def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> None:
