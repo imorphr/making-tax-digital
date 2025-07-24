@@ -148,9 +148,8 @@ function submit_return_to_hmrc(frm) {
 }
 
 function navigate_to_return(frm) {
-    frappe.set_route("List", "MTD VAT Return Entry", {
-        filters: {
-            "mtd_vat_return": frm.doc.name
-        }
-    });
+    filter = {
+        "mtd_vat_return": frm.doc.name
+    }
+    frappe.set_route("query-report", "MTD VAT Return Report", filter);
 }

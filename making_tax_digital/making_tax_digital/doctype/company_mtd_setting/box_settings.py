@@ -91,7 +91,7 @@ def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
         },
         "totalValueSalesExVAT": {
             "box": "Box 6",
-            "label": "Total Value Sales Excluding VAT",
+            "label": "Sales Excluding VAT",
             "description": "Total value of sales excluding VAT",
             "type": "FETCH",
             "filter": {},
@@ -99,7 +99,7 @@ def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
         },
         "totalValuePurchasesExVAT": {
             "box": "Box 7",
-            "label": "Total Value Purchases Excluding VAT",
+            "label": "Purchases Excluding VAT",
             "description": "Total value of purchases excluding VAT",
             "type": "FETCH",
             "filter": {},
@@ -107,7 +107,7 @@ def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
         },
         "totalValueGoodsSuppliedExVAT": {
             "box": "Box 8",
-            "label": "Total Value Goods Supplied Excluding VAT",
+            "label": "Goods Supplied Excluding VAT",
             "description": "Total value of all goods supplied to other EC Member States",
             "type": "FETCH",
             "filter": {},
@@ -115,7 +115,7 @@ def get_default_box_settings() -> Dict[BoxKey, BoxSetting]:
         },
         "totalAcquisitionsExVAT": {
             "box": "Box 9",
-            "label": "Total Acquisitions Excluding VAT",
+            "label": "Acquisitions Excluding VAT",
             "description": "Total value of acquisitions from EC Member States",
             "type": "FETCH",
             "filter": {},
@@ -183,6 +183,10 @@ def get_required_box_values() -> List[BoxKey]:
              == "FETCH"]
 
     return sorted(boxes, key=lambda key: settings[key]["box"])
+
+def get_all_box_keys() -> List[BoxKey]:
+    settings = get_default_box_settings()
+    return sorted(settings, key=lambda key: settings[key]["box"])
 
 
 def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSetting]]) -> None:

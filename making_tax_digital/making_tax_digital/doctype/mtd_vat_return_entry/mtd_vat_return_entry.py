@@ -16,11 +16,14 @@ class MTDVATReturnEntry(Document):
         fields = cls.get_fields()
         rows_to_insert = []
         current_time = now_datetime()
+        row_index = 0
 
         for row in entries:
+            row_index += 1
+            name = f"{parent_mtd_vat_return}-{row.get('box_number')}-{row_index}"
             rows_to_insert.append(
                 (
-                    str(uuid.uuid4()),
+                    name,
                     current_time,
                     current_time,
                     frappe.session.user,
