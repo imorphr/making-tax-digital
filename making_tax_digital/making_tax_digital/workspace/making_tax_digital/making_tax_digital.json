@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"KoKV_5aBim\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Making Tax Digital</span>\",\"col\":12}},{\"id\":\"vFvGvkYqsV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD General Settings\",\"col\":3}},{\"id\":\"MDViH53PXV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Company MTD Setting\",\"col\":3}},{\"id\":\"CRolGC8DVo\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD VAT Return\",\"col\":3}}]",
+ "content": "[{\"id\":\"KoKV_5aBim\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Making Tax Digital</span>\",\"col\":12}},{\"id\":\"CRolGC8DVo\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD VAT Return\",\"col\":3}},{\"id\":\"agPASrmvOp\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Settings</b></span>\",\"col\":12}},{\"id\":\"MDViH53PXV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Company MTD Setting\",\"col\":3}},{\"id\":\"vFvGvkYqsV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD General Settings\",\"col\":3}}]",
  "creation": "2025-07-23 11:17:26.373437",
  "custom_blocks": [],
  "docstatus": 0,
@@ -13,7 +13,7 @@
  "is_hidden": 0,
  "label": "Making Tax Digital",
  "links": [],
- "modified": "2025-07-23 11:25:51.438710",
+ "modified": "2025-07-24 11:34:18.609674",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Making Tax Digital",

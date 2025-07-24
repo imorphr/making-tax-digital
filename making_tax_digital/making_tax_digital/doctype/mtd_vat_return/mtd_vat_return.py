@@ -2,7 +2,6 @@
 # For license information, please see license.txt
 
 from enum import Enum
-import time
 from typing import Any, Dict
 
 import frappe
@@ -15,12 +14,17 @@ from making_tax_digital.api.mtd.utils import ProgressPublisher
 from making_tax_digital.api.mtd.vat import HMRCVATClient
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
     BoxKey,
+    get_box_label_with_box_number,
     get_required_box_values,
     render_settings_with_template
 )
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return_entry.mtd_vat_return_entry import MTDVATReturnEntry
-from making_tax_digital.making_tax_digital.report.mtd_box_setting_report.vat_report_utils import get_net_vat_due_box5_summary, get_total_vat_due_box3_summary, get_vat_return_entries_and_summary_for_box
+from making_tax_digital.making_tax_digital.report.mtd_box_setting_report.vat_report_utils import (
+    get_net_vat_due_box5_summary,
+    get_total_vat_due_box3_summary,
+    get_vat_return_entries_and_summary_for_box
+)
 
 
 class VATReturnStatus(str, Enum):
@@ -87,8 +91,9 @@ class MTDVATReturn(Document):
 
     def before_submit(self):
         if self.status != VATReturnStatus.SENT_TO_HMRC.value:
-            frappe.throw(_("While submitting return it should be sent to HMRC too. Use send_vat_return_to_hmrc api to send the return to HMRC and submit it."))
-        
+            frappe.throw(
+                _("While submitting return it should be sent to HMRC too. Use send_vat_return_to_hmrc api to send the return to HMRC and submit it."))
+
     def get_obligation_status_from_hmrc_status(self, hmrc_obligation_status: str) -> str:
         """
         Maps the HMRC obligation status to the local MTD VAT Return status.
@@ -128,15 +133,17 @@ class MTDVATReturn(Document):
         boxes = get_required_box_values()
         box_settings = CompanyMTDSetting.get_box_filter_settings(self.company)
         box_wise_summary: Dict[BoxKey, Any] = {}
-        progress_publisher = ProgressPublisher(len(boxes) + 2, title='Preparing VAT Return')
+        progress_publisher = ProgressPublisher(
+            len(boxes) + 2, title='Preparing VAT Return')
 
         # Delete existing MTD VAT Return Entries for this return
-        progress_publisher.start_step("Initializing...")
+        progress_publisher.start_step("Initializing")
         MTDVATReturnEntry.delete_return_entries(self.name)
         progress_publisher.end_step()
 
         for box in boxes:
-            progress_publisher.start_step(f"Processing data for {box}...")
+            progress_publisher.start_step(
+                f"Processing data for {get_box_label_with_box_number(box)}")
             return_entries_and_summary = get_vat_return_entries_and_summary_for_box(
                 company=self.company,
                 box=box,
@@ -144,13 +151,16 @@ class MTDVATReturn(Document):
                 from_date=self.start,
                 to_date=self.end
             )
-            MTDVATReturnEntry.insert_return_entries(self.name, return_entries_and_summary["data"])
+            MTDVATReturnEntry.insert_return_entries(
+                self.name, return_entries_and_summary["data"])
             box_wise_summary[box] = return_entries_and_summary.get("summary")
             progress_publisher.end_step()
 
-        progress_publisher.start_step("Finalizing...")
-        box_wise_summary["totalVatDue"] = get_total_vat_due_box3_summary(box_wise_summary)
-        box_wise_summary["netVatDue"] = get_net_vat_due_box5_summary(box_wise_summary)
+        progress_publisher.start_step("Finalizing")
+        box_wise_summary["totalVatDue"] = get_total_vat_due_box3_summary(
+            box_wise_summary)
+        box_wise_summary["netVatDue"] = get_net_vat_due_box5_summary(
+            box_wise_summary)
         self.update_box_values(box_wise_summary)
         progress_publisher.complete()
         self.status = VATReturnStatus.RETURN_PREPARED.value
@@ -170,21 +180,28 @@ class MTDVATReturn(Document):
 
         self.box_settings_html = render_settings_with_template(
             self.box_settings_json, read_only=True)
-    
+
     def update_box_values(self, box_wise_summary: Dict[BoxKey, Any]):
         self.vat_due_sales = box_wise_summary["vatDueSales"].get("value")
-        self.vat_due_acquisitions = box_wise_summary["vatDueAcquisitions"].get("value")
+        self.vat_due_acquisitions = box_wise_summary["vatDueAcquisitions"].get(
+            "value")
         self.total_vat_due = box_wise_summary["totalVatDue"].get("value")
-        self.vat_reclaimed_curr_period = box_wise_summary["vatReclaimedCurrPeriod"].get("value")
+        self.vat_reclaimed_curr_period = box_wise_summary["vatReclaimedCurrPeriod"].get(
+            "value")
         self.net_vat_due = box_wise_summary["netVatDue"].get("value")
-        self.total_value_sales_ex_vat = box_wise_summary["totalValueSalesExVAT"].get("value")
-        self.total_value_purchases_ex_vat = box_wise_summary["totalValuePurchasesExVAT"].get("value")
-        self.total_value_goods_supplied_ex_vat = box_wise_summary["totalValueGoodsSuppliedExVAT"].get("value")
-        self.total_acquisitions_ex_vat = box_wise_summary["totalAcquisitionsExVAT"].get("value")
+        self.total_value_sales_ex_vat = box_wise_summary["totalValueSalesExVAT"].get(
+            "value")
+        self.total_value_purchases_ex_vat = box_wise_summary["totalValuePurchasesExVAT"].get(
+            "value")
+        self.total_value_goods_supplied_ex_vat = box_wise_summary["totalValueGoodsSuppliedExVAT"].get(
+            "value")
+        self.total_acquisitions_ex_vat = box_wise_summary["totalAcquisitionsExVAT"].get(
+            "value")
 
     def send_vat_return_to_hmrc(self):
         if self.status != VATReturnStatus.RETURN_PREPARED.value:
-            frappe.throw(_("Return can only be sent to HMRC once it is prepared."))
+            frappe.throw(
+                _("Return can only be sent to HMRC once it is prepared."))
         data = {
             "periodKey": self.period_key,
             "vatDueSales": self.vat_due_sales,
@@ -199,7 +216,8 @@ class MTDVATReturn(Document):
             "finalised": True
         }
 
-        submission_receipt = HMRCVATClient(self.company).submit_tax_return(data)
+        submission_receipt = HMRCVATClient(
+            self.company).submit_tax_return(data)
         self._update_submission_receipt(submission_receipt)
         self.status = VATReturnStatus.SENT_TO_HMRC.value
         self.submit()
