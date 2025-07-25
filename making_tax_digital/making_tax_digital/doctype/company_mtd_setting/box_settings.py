@@ -199,7 +199,7 @@ def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSetting]]
 
     if missing:
         missing_str = ", ".join(sorted(missing))
-        raise frappe.ValidationError(
+        frappe.throw(
             f"Missing box settings for keys: {missing_str}")
 
 
@@ -209,8 +209,8 @@ def ensure_filter_exists_for_each_box(settings: Union[str, Dict[BoxKey, BoxSetti
     for key, setting in settings.items():
         if setting["type"] == "FETCH":
             if "filter" not in setting or not isinstance(setting["filter"], dict) or not setting["filter"]:
-                raise frappe.ValidationError(
-                    f"Missing or invalid filter for box '{key}' ({setting['box']}). A non-empty filter is required for FETCH-type boxes."
+                frappe.throw(
+                    f"Missing or invalid filter for '{get_box_label_with_box_number(key)}'. Please go to 'Company MTD Setting' and configure box filters."
                 )
 
 
