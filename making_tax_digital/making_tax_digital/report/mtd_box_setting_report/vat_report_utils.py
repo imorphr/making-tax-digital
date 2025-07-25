@@ -21,16 +21,17 @@ def get_columns(filter):
             "label": _("Box Key"),
             "fieldname": "box_key",
             "fieldtype": "Data",
-            "width": 230
+            "width": 230,
+            "hidden": True
         },
         {
-            "label": _("Box No"),
+            "label": _("Box"),
             "fieldname": "box_number",
             "fieldtype": "Data",
             "width": 80
         },
         {
-            "label": _("Box Desc"),
+            "label": _("Description"),
             "fieldname": "box_description",
             "fieldtype": "Data",
             "width": 250
