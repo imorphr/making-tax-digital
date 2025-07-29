@@ -316,7 +316,11 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 
 
         WHERE 
-            gle.company=%(company)s {get_conditions(filters)}
+            gle.company=%(company)s  AND gle.is_cancelled = 0 {get_conditions(filters)}
+
+        ORDER BY
+            gle.posting_date,
+            gle.name
         """
     
     data = frappe.db.sql(query, filters, as_dict=True)
@@ -334,9 +338,9 @@ def populate_item_level_tax_rate_and_tax_amount_for_row(row):
 
     try:
         tax_rate = None
-        if row.get("item_level_tax_rate"):				# Give first priority to item level tax rate
+        if row.get("item_level_tax_rate") is not None:				# Give first priority to item level tax rate
             tax_rate = row.get("item_level_tax_rate")
-        elif row.get("invoice_level_tax_rate"):
+        elif row.get("invoice_level_tax_rate") is not None:
             tax_rate = row.get("invoice_level_tax_rate")
 
         row["tax_rate"] = tax_rate
