@@ -5,7 +5,7 @@ from frappe import _
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
 
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_required_box_values
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_box_keys_of_type_fetch
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number, get_box_number
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 
@@ -179,7 +179,7 @@ def get_columns(filter):
     return columns
 
 def get_vat_return_entries_and_summary_for_box(company, box, box_setting, from_date, to_date):
-    boxes = get_required_box_values()
+    boxes = get_box_keys_of_type_fetch()
     if box not in boxes:
         frappe.throw(_("Invalid box: {0}").format(box))
     if not box_setting:

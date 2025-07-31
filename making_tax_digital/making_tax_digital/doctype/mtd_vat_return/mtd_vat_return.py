@@ -15,7 +15,7 @@ from making_tax_digital.api.mtd.vat import HMRCVATClient
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
     BoxKey,
     get_box_label_with_box_number,
-    get_required_box_values,
+    get_box_keys_of_type_fetch,
     render_settings_with_template
 )
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
@@ -130,7 +130,7 @@ class MTDVATReturn(Document):
             frappe.throw(
                 "Start and End dates must be present to prepare the return.")
 
-        boxes = get_required_box_values()
+        boxes = get_box_keys_of_type_fetch()
         box_settings = CompanyMTDSetting.get_box_filter_settings(self.company)
         box_wise_summary: Dict[BoxKey, Any] = {}
         progress_publisher = ProgressPublisher(
