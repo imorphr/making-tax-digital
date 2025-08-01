@@ -5,8 +5,14 @@ from frappe import _
 from frappe.query_builder import Criterion
 from frappe.utils.data import flt
 
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import get_box_keys_of_type_fetch
-from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import BoxKeyEnum, get_box_label_with_box_number, get_box_number
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
+    AmountCalculationDirection,
+    BoxKeyEnum,
+    get_box_keys_of_type_fetch,
+    get_box_label_with_box_number,
+    get_box_number,
+    get_box_metadata
+)
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 
 def get_columns_for_box_setting_report(filter):
@@ -77,6 +83,12 @@ def get_columns(filter):
         {
             "label": _("Credit"),
             "fieldname": "credit",
+            "fieldtype": "Float",
+            "width": 130,
+        },
+        {
+            "label": _("GL Entry Amount"),
+            "fieldname": "gl_entry_amount",
             "fieldtype": "Float",
             "width": 130,
         },
@@ -207,8 +219,8 @@ def get_box_filter_settings(company):
 def get_data(box, filters):
     if not filters or not filters.get("company") or not box:
         return None
-    
-    data = get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filters)
+    amount_calculation_direction = get_box_metadata().get(box)["amount_calculation_direction"]
+    data = get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filters, amount_calculation_direction)
     add_box_number(data, box)
     return data
 
@@ -247,7 +259,7 @@ def get_net_vat_due_box5_summary(summary):
 
 # This method populate item level tax by taking rate from item level or invoice level tax template rate.
 # Item level tax template rate is given precedence over invoice level tax template rate.
-def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filters):
+def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filters, amount_calculation_direction: AmountCalculationDirection):
     # ⚠️ PERFORMANCE / ACCURACY / TESTING NOTES:
     # 1. Potential Row Multiplication:
     #    If an invoice has multiple items and multiple tax rows (matching same account_head),
@@ -267,6 +279,9 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 
     # 6. Need to check scenario with Tax template chekboxes - "Is this Tax included in Basic Rate?, Considered In Paid Amount"
 
+    if not amount_calculation_direction:
+        frappe.throw(_("Amount Calculation Direction is required."))
+        
     query = f"""
         SELECT
             gle.name as gl_entry,
@@ -324,13 +339,20 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
         """
     
     data = frappe.db.sql(query, filters, as_dict=True)
-    process_rows(data)
+    process_rows(data, amount_calculation_direction)
     return data
 
-def process_rows(data):
+def process_rows(data, amount_calculation_direction: AmountCalculationDirection):
     for row in data:
+        populate_gl_entry_amount(row, amount_calculation_direction)
         populate_item_level_tax_rate_and_tax_amount_for_row(row)
         populate_taxes_and_charges_template_type_for_row(row)
+
+def populate_gl_entry_amount(row, amount_calculation_direction: AmountCalculationDirection):
+    if amount_calculation_direction == "CREDIT_MINUS_DEBIT":
+        row["gl_entry_amount"] = flt(row.get("credit", 0.0)) - flt(row.get("debit", 0.0))
+    elif amount_calculation_direction == "DEBIT_MINUS_CREDIT":
+        row["gl_entry_amount"] = flt(row.get("debit", 0.0)) - flt(row.get("credit", 0.0))
         
 def populate_item_level_tax_rate_and_tax_amount_for_row(row):
     row["tax_rate"] = None
@@ -428,9 +450,7 @@ def calculate_total(data):
             gl_entry_id = row.get("gl_entry")
             if gl_entry_id not in seen_gl_entries:
                 seen_gl_entries.add(gl_entry_id)
-                credit = row.get("credit") or 0.0
-                debit = row.get("debit") or 0.0
-                total += (credit - debit)  # TODO: Is this ok for all the boxes, for sales VAT as well as purchase VAT?
+                total += row.get("gl_entry_amount")
 
     total = flt(total, 2)  # Using flt at the end to do rounding only once at the end
     return total
