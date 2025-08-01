@@ -16,6 +16,7 @@
   "gl_entry_section",
   "gl_entry",
   "credit",
+  "gl_entry_amount",
   "column_break_phus",
   "posting_date",
   "debit",
@@ -270,6 +271,11 @@
    "fieldname": "box_key",
    "fieldtype": "Data",
    "label": "Box Key"
+  },
+  {
+   "fieldname": "gl_entry_amount",
+   "fieldtype": "Currency",
+   "label": "GL Entry Amount"
   }
  ],
  "grid_page_length": 50,
@@ -277,7 +283,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-07-24 11:50:56.444379",
+ "modified": "2025-08-01 06:14:39.644007",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return Entry",

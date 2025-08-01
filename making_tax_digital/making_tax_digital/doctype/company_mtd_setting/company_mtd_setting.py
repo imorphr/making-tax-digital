@@ -10,7 +10,7 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     ensure_all_box_settings_exist,
     ensure_filter_exists_for_each_box,
     get_box_setting,
-    get_default_box_settings,
+    init_box_settings,
     render_settings_with_template,
     update_filter_without_company_date_box_keys
 )
@@ -89,7 +89,7 @@ class CompanyMTDSetting(Document):
         return get_box_setting(self.box_settings_json, key)
 
     def populate_default_box_settings(self):
-        self.box_settings_json = get_default_box_settings()
+        self.box_settings_json = init_box_settings()
 
     def update_filter_without_company_date_box_keys(self, key: BoxKey, new_filter: Union[str, Dict[str, Any]]):
         updated_settings = update_filter_without_company_date_box_keys(
