@@ -30,6 +30,7 @@ def get_data(filters):
             account,
             debit,
             credit,
+            gl_entry_amount,
             company,
             voucher_type,
             voucher_subtype,
