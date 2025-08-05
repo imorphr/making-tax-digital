@@ -1,7 +1,6 @@
 # Copyright (c) 2025, Vimal Patel and contributors
 # For license information, please see license.txt
 
-import uuid
 import frappe
 from frappe.model.document import Document
 from frappe.utils import now_datetime
@@ -40,7 +39,7 @@ class MTDVATReturnEntry(Document):
                     row.get("account"),
                     row.get("debit") or 0,
                     row.get("credit") or 0,
-                    row.get("gl_entry_amount") or 0,
+                    row.get("amount") or 0,
                     row.get("company"),
                     row.get("voucher_type"),
                     row.get("voucher_subtype"),
@@ -52,7 +51,7 @@ class MTDVATReturnEntry(Document):
                     row.get("item_name"),
                     row.get("qty") or 0,
                     row.get("rate") or 0,
-                    row.get("amount") or 0,
+                    row.get("item_amount") or 0,
                     row.get("item_tax_template"),
                     row.get("invoice_level_tax_rate") or 0,
                     row.get("item_level_tax_rate") or 0,
@@ -93,7 +92,7 @@ class MTDVATReturnEntry(Document):
             "account",
             "debit",
             "credit",
-            "gl_entry_amount",
+            "amount",
             "company",
             "voucher_type",
             "voucher_subtype",
@@ -105,7 +104,7 @@ class MTDVATReturnEntry(Document):
             "item_name",
             "qty",
             "rate",
-            "amount",
+            "item_amount",
             "item_tax_template",
             "invoice_level_tax_rate",
             "item_level_tax_rate",

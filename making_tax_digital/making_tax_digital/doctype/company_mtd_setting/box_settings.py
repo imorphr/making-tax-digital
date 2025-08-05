@@ -176,7 +176,7 @@ def update_filter_without_company_date_box_keys(
         settings=settings,
         key=key,
         new_filter=new_filter,
-        exclude_filter_keys=["from_date", "to_date", "box_key", "company"]
+        exclude_filter_keys=["from_date", "to_date", "box_key", "company", "show_line_items"]
     )
 
 
@@ -208,6 +208,14 @@ def get_box_keys_of_type_fetch() -> List[BoxKey]:
 def get_all_box_keys() -> List[BoxKey]:
     settings = get_box_metadata()
     return sorted(settings, key=lambda key: settings[key]["box"])
+
+def get_box_key_from_box_number(box_number: str) -> str:
+    settings = get_box_metadata()
+    box_key = next(
+        (key for key, value in settings.items() if value['box'] == box_number),
+        None  # default if no match found
+    )
+    return box_key
 
 
 def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSettings]]) -> None:

@@ -2,29 +2,31 @@
 # For license information, please see license.txt
 
 from enum import Enum
-from typing import Any, Dict
+from typing import Dict
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from frappe.utils import getdate, now_datetime
+from frappe.utils import getdate
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligation, VATReturnSubmissionReceipt
 from making_tax_digital.api.mtd.utils import ProgressPublisher
 from making_tax_digital.api.mtd.vat import HMRCVATClient
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
     BoxKey,
+    BoxKeyEnum,
     get_box_label_with_box_number,
     get_box_keys_of_type_fetch,
     render_settings_with_template
 )
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import CompanyMTDSetting
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return_entry.mtd_vat_return_entry import MTDVATReturnEntry
-from making_tax_digital.making_tax_digital.report.mtd_box_setting_report.vat_report_utils import (
-    get_net_vat_due_box5_summary,
-    get_total_vat_due_box3_summary,
-    get_vat_return_entries_and_summary_for_box
+from making_tax_digital.report_utils.vat.amount_calculator import (
+    get_box_and_account_level_amounts,
+    get_total_vat_due_box3_amount,
+    get_net_vat_due_box5_amount
 )
+from making_tax_digital.report_utils.vat.vat_report_data_helper import get_data_using_box_setting_filter
 
 
 class VATReturnStatus(str, Enum):
@@ -132,7 +134,7 @@ class MTDVATReturn(Document):
 
         boxes = get_box_keys_of_type_fetch()
         box_settings = CompanyMTDSetting.get_box_filter_settings(self.company)
-        box_wise_summary: Dict[BoxKey, Any] = {}
+        box_wise_amount: Dict[BoxKey, float] = {}
         progress_publisher = ProgressPublisher(
             len(boxes) + 2, title='Preparing VAT Return')
 
@@ -141,27 +143,23 @@ class MTDVATReturn(Document):
         MTDVATReturnEntry.delete_return_entries(self.name)
         progress_publisher.end_step()
 
-        for box in boxes:
+        for box_key in boxes:
             progress_publisher.start_step(
-                f"Processing data for {get_box_label_with_box_number(box)}")
-            return_entries_and_summary = get_vat_return_entries_and_summary_for_box(
-                company=self.company,
-                box=box,
-                box_setting=box_settings.get(box),
-                from_date=self.start,
-                to_date=self.end
-            )
-            MTDVATReturnEntry.insert_return_entries(
-                self.name, return_entries_and_summary["data"])
-            box_wise_summary[box] = return_entries_and_summary.get("summary")
+                f"Processing data for {get_box_label_with_box_number(box_key)}")
+            data = get_data_using_box_setting_filter(
+                self.company, box_key, self.start, self.end)
+            box_level_amount = get_box_and_account_level_amounts(
+                data).box_amounts.get(box_key)
+            MTDVATReturnEntry.insert_return_entries(self.name, data)
+            box_wise_amount[box_key] = box_level_amount.amount if box_level_amount else 0
             progress_publisher.end_step()
 
         progress_publisher.start_step("Finalizing")
-        box_wise_summary["totalVatDue"] = get_total_vat_due_box3_summary(
-            box_wise_summary)
-        box_wise_summary["netVatDue"] = get_net_vat_due_box5_summary(
-            box_wise_summary)
-        self.update_box_values(box_wise_summary)
+        box_wise_amount[BoxKeyEnum.TOTAL_VAT_DUE.value] = get_total_vat_due_box3_amount(
+            box_wise_amount)
+        box_wise_amount[BoxKeyEnum.NET_VAT_DUE.value] = get_net_vat_due_box5_amount(
+            box_wise_amount)
+        self.update_box_values(box_wise_amount)
         progress_publisher.complete()
         self.status = VATReturnStatus.RETURN_PREPARED.value
         self.box_settings_json = box_settings
@@ -181,22 +179,18 @@ class MTDVATReturn(Document):
         self.box_settings_html = render_settings_with_template(
             self.box_settings_json, read_only=True)
 
-    def update_box_values(self, box_wise_summary: Dict[BoxKey, Any]):
-        self.vat_due_sales = box_wise_summary["vatDueSales"].get("value")
-        self.vat_due_acquisitions = box_wise_summary["vatDueAcquisitions"].get(
-            "value")
-        self.total_vat_due = box_wise_summary["totalVatDue"].get("value")
-        self.vat_reclaimed_curr_period = box_wise_summary["vatReclaimedCurrPeriod"].get(
-            "value")
-        self.net_vat_due = box_wise_summary["netVatDue"].get("value")
-        self.total_value_sales_ex_vat = box_wise_summary["totalValueSalesExVAT"].get(
-            "value")
-        self.total_value_purchases_ex_vat = box_wise_summary["totalValuePurchasesExVAT"].get(
-            "value")
-        self.total_value_goods_supplied_ex_vat = box_wise_summary["totalValueGoodsSuppliedExVAT"].get(
-            "value")
-        self.total_acquisitions_ex_vat = box_wise_summary["totalAcquisitionsExVAT"].get(
-            "value")
+    def update_box_values(self, box_wise_amount: Dict[BoxKey, float]):
+        self.vat_due_sales = box_wise_amount[BoxKeyEnum.VAT_DUE_SALES.value] or 0
+        self.vat_due_acquisitions = box_wise_amount[BoxKeyEnum.VAT_DUE_ACQUISITIONS.value] or 0
+        self.total_vat_due = box_wise_amount[BoxKeyEnum.TOTAL_VAT_DUE.value] or 0
+        self.vat_reclaimed_curr_period = box_wise_amount[BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value] or 0
+        self.net_vat_due = box_wise_amount[BoxKeyEnum.NET_VAT_DUE.value] or 0
+        self.total_value_sales_ex_vat = box_wise_amount[BoxKeyEnum.TOTAL_VALUE_SALES_EX_VAT.value] or 0
+        self.total_value_purchases_ex_vat = box_wise_amount[
+            BoxKeyEnum.TOTAL_VALUE_PURCHASES_EX_VAT.value] or 0
+        self.total_value_goods_supplied_ex_vat = box_wise_amount[
+            BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT.value] or 0
+        self.total_acquisitions_ex_vat = box_wise_amount[BoxKeyEnum.TOTAL_ACQUISITIONS_EX_VAT.value] or 0
 
     def send_vat_return_to_hmrc(self):
         if self.status != VATReturnStatus.RETURN_PREPARED.value:

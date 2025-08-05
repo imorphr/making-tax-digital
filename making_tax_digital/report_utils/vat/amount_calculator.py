@@ -1,0 +1,112 @@
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Dict, Tuple
+
+from frappe.utils import flt
+
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import AmountCalculationDirection, BoxKey, BoxKeyEnum
+
+
+@dataclass
+class AmountTotals:
+    credit: float = 0.0
+    debit: float = 0.0
+    amount: float = 0.0
+
+
+@dataclass
+class GroupedAmountResult:
+    box_amounts: Dict[str, AmountTotals] = field(default_factory=dict)
+    account_amounts: Dict[Tuple[str, str],
+                          AmountTotals] = field(default_factory=dict)
+
+
+def populate_gl_entry_amount(row, amount_calculation_direction: AmountCalculationDirection):
+    if amount_calculation_direction == "CREDIT_MINUS_DEBIT":
+        row["amount"] = flt(row.get("credit", 0.0)) - \
+            flt(row.get("debit", 0.0))
+    elif amount_calculation_direction == "DEBIT_MINUS_CREDIT":
+        row["amount"] = flt(row.get("debit", 0.0)) - \
+            flt(row.get("credit", 0.0))
+
+
+def populate_item_level_tax_rate_and_tax_amount_for_row(row):
+    row["tax_rate"] = None
+    row["tax_amount"] = None
+
+    tax_rate = None
+    # Give first priority to item level tax rate
+    if row.get("item_level_tax_rate") is not None:
+        tax_rate = row.get("item_level_tax_rate")
+    elif row.get("invoice_level_tax_rate") is not None:
+        tax_rate = row.get("invoice_level_tax_rate")
+
+    row["tax_rate"] = tax_rate
+
+    if tax_rate is not None:
+        tax_amount = flt(row.get("item_amount")) * (flt(tax_rate) /
+                                                    100.0) if row.get("item_amount") else None
+        tax_amount = flt(tax_amount, 2)  # Rounding to 2 decimal places
+        row["tax_amount"] = tax_amount
+
+
+def get_box_and_account_level_amounts(data: list[dict]) -> GroupedAmountResult:
+    """
+    Calculates aggregated credit, debit, and amount at both box level and account level,
+    considering each GL entry only once.
+
+    Args:
+        data (list[dict]): The original GL-entry-level data with child items. So GL-entry can be repetative.
+
+    Returns:
+        GroupedAmountResult: Object containing two dictionaries:
+            - box_amounts: Totals per box_key
+            - account_amounts: Totals per (box_key, account) pair
+    """
+    box_amounts: Dict[str, AmountTotals] = defaultdict(AmountTotals)
+    account_amounts: Dict[Tuple[str, str],
+                          AmountTotals] = defaultdict(AmountTotals)
+    seen_gl_entries: set[str] = set()
+
+    if data is not None:
+        for row in data:
+            gl_entry = row.get("gl_entry")
+            if gl_entry in seen_gl_entries:
+                continue
+
+            seen_gl_entries.add(gl_entry)
+            box_key = row.get("box_key")
+            account = row.get("account")
+            # Account key should include box key also because same account can appear in multiple boxes
+            account_key = (box_key, account)
+
+            credit = flt(row.get("credit"))
+            debit = flt(row.get("debit"))
+            amount = flt(row.get("amount"))
+
+            box_amounts[box_key].credit += credit
+            box_amounts[box_key].debit += debit
+            box_amounts[box_key].amount += amount
+
+            account_amounts[account_key].credit += credit
+            account_amounts[account_key].debit += debit
+            account_amounts[account_key].amount += amount
+
+    return GroupedAmountResult(
+        box_amounts=dict(box_amounts),
+        account_amounts=dict(account_amounts)
+    )
+
+
+def get_total_vat_due_box3_amount(box_wise_amount: Dict[BoxKey, float]):
+    box_1_amount = box_wise_amount.get(BoxKeyEnum.VAT_DUE_SALES.value) or 0
+    box_2_amount = box_wise_amount.get(BoxKeyEnum.VAT_DUE_ACQUISITIONS.value) or 0
+    total = box_1_amount + box_2_amount
+    return total
+
+
+def get_net_vat_due_box5_amount(box_wise_amount: Dict[BoxKey, float]):
+    box_3_amount = box_wise_amount.get(BoxKeyEnum.TOTAL_VAT_DUE.value) or 0
+    box_4_amount = box_wise_amount.get(BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value) or 0
+    total = abs(box_3_amount - box_4_amount)
+    return total
