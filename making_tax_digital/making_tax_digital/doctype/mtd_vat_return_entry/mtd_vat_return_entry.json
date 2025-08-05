@@ -16,7 +16,7 @@
   "gl_entry_section",
   "gl_entry",
   "credit",
-  "gl_entry_amount",
+  "amount",
   "column_break_phus",
   "posting_date",
   "debit",
@@ -33,7 +33,7 @@
   "section_break_slqf",
   "item_code",
   "qty",
-  "amount",
+  "item_amount",
   "column_break_thwb",
   "item_name",
   "rate",
@@ -132,11 +132,6 @@
    "fieldname": "rate",
    "fieldtype": "Currency",
    "label": "Rate"
-  },
-  {
-   "fieldname": "amount",
-   "fieldtype": "Currency",
-   "label": "Amount"
   },
   {
    "fieldname": "item_tax_template",
@@ -273,9 +268,14 @@
    "label": "Box Key"
   },
   {
-   "fieldname": "gl_entry_amount",
+   "fieldname": "item_amount",
    "fieldtype": "Currency",
-   "label": "GL Entry Amount"
+   "label": "Item_Amount"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount"
   }
  ],
  "grid_page_length": 50,
@@ -283,7 +283,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-08-01 06:14:39.644007",
+ "modified": "2025-08-04 06:45:15.914906",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD VAT Return Entry",

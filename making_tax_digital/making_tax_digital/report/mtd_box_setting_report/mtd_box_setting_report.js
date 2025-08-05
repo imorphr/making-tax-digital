@@ -2,13 +2,21 @@
 // For license information, please see license.txt
 
 frappe.query_reports["MTD Box Setting Report"] = {
+
     filters: get_filters(),
+
+    formatter: making_tax_digital.vat_report_client_helper.formatter,
 
     onload: function (report) {
         report.page.set_primary_action(__('Save Box Filter Setting'), function () {
             save_box_filter_setting(report);
         });
     },
+
+    tree: true,
+    name_field: "entity_name",
+    parent_field: "parent_entity_name",
+    initial_depth: 4
 };
 
 function get_filters() {
@@ -69,6 +77,11 @@ function get_filters() {
             fieldname: "tax_category",
             label: __("Tax Category"),
             fieldtype: "Data"
+        },
+        {
+            fieldname: "show_line_items",
+            label: __("Show Line Items"),
+            fieldtype: "Check"
         }
     ];
 }
