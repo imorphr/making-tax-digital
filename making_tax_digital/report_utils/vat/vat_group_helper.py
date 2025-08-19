@@ -1,6 +1,7 @@
 from enum import Enum
 
-from making_tax_digital.report_utils.vat.amount_calculator import GroupedAmountResult
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import get_all_box_keys_order_by_box_number, get_box_label_with_box_number, get_box_number, is_calculated_box
+from making_tax_digital.report_utils.vat.amount_calculator import AmountTotals, GroupedAmountResult
 
 
 class RecordType(Enum):
@@ -10,13 +11,14 @@ class RecordType(Enum):
     ITEM = "ITEM"
 
 
-def group_data_hierarchically(data: list[dict], grouped_amount_result: GroupedAmountResult, show_line_items) -> list[dict]:
+def group_data_hierarchically(data: list[dict], grouped_amount_result: GroupedAmountResult, show_line_items, show_missing_box_group, calculated_box_amount: dict) -> list[dict]:
     """Group VAT report data into hierarchical levels: BOX > ACCOUNT > GL_ENTRY > ITEM."""
     if not data:
         return []
 
     grouped_data = []
     seen = set()
+    calculated_box_amount = calculated_box_amount or {}
 
     for row in data:
         box_key = row.get("box_key")
@@ -26,7 +28,7 @@ def group_data_hierarchically(data: list[dict], grouped_amount_result: GroupedAm
         item_code = row.get("item_code")
 
         # Unique names
-        box_name = f"BOX_KEY::{box_key}::BOX::{box_description}"
+        box_name = get_box_unique_name(box_key, box_description)
         # For uniqueness account key should consider box too. As same account can be present in multiple boxes
         account_name = f"{box_name}::ACCOUNT::{account}"
         # For uniqueness gl entry key should consider box + account
@@ -36,9 +38,16 @@ def group_data_hierarchically(data: list[dict], grouped_amount_result: GroupedAm
 
         # BOX level - Add box level group record if not seen
         if box_name not in seen:
+            
+            # Before adding current box group level record, check that any previous box is not skipped due to not having any record
+            if show_missing_box_group:
+                missing_box_group_rows = get_box_group_record_for_dataless_missing_boxes(seen, box_key, grouped_amount_result, calculated_box_amount)
+                grouped_data.extend(missing_box_group_rows)
+
+
             seen.add(box_name)  # Add to seen set so it should not be repeat
             box_group_row = create_box_group_record(
-                row, box_name, grouped_amount_result)
+                row, box_name, grouped_amount_result, calculated_box_amount)
             grouped_data.append(box_group_row)
 
         # Account level - Add account level group record if not seen
@@ -65,12 +74,37 @@ def group_data_hierarchically(data: list[dict], grouped_amount_result: GroupedAm
             row["parent_entity_name"] = gl_entry_name
             grouped_data.append(row)
 
+    if show_missing_box_group:
+        missing_box_group_rows = get_box_group_record_for_dataless_missing_boxes(seen, "check up to the last entry", grouped_amount_result, calculated_box_amount)
+        grouped_data.extend(missing_box_group_rows)
+
     return grouped_data
 
+def get_box_unique_name(box_key, box_description):
+    return f"BOX_KEY::{box_key}::BOX::{box_description}"
 
-def create_box_group_record(row: dict, entity_name: str, grouped_amount_result: GroupedAmountResult) -> dict:
+def get_box_group_record_for_dataless_missing_boxes(seen_boxes, check_upto_box_key, grouped_amount_result, calculated_box_amount):
+    missing_box_group_rows = []
+    box_keys_order_by_box_number = get_all_box_keys_order_by_box_number()
+    for bk in box_keys_order_by_box_number:
+        if bk == check_upto_box_key:
+            break
+
+        bk_desc = get_box_label_with_box_number(bk)
+        bk_name = get_box_unique_name(bk, bk_desc)
+
+        if bk_name not in seen_boxes:
+            seen_boxes.add(bk_name)
+            missing_row = create_box_group_record_for_dataless_box(bk, bk_name, grouped_amount_result, calculated_box_amount)
+            missing_box_group_rows.append(missing_row)
+    
+    return missing_box_group_rows
+
+
+def create_box_group_record(row: dict, entity_name: str, grouped_amount_result: GroupedAmountResult, calculated_box_amount: dict) -> dict:
     box_key = row.get("box_key")
-    box_level_amount = grouped_amount_result.box_amounts[box_key]
+    box_level_amount = grouped_amount_result.box_amounts.get(box_key, AmountTotals())
+    is_calculated = is_calculated_box(box_key)
     return {
         "record_type": RecordType.BOX.value,
         "indent": 0,
@@ -79,11 +113,18 @@ def create_box_group_record(row: dict, entity_name: str, grouped_amount_result: 
         "box_key": box_key,
         "box_number": row.get("box_number"),
         "box_description": row.get("box_description"),
-        "credit": box_level_amount.credit,
-        "debit": box_level_amount.debit,
-        "amount": box_level_amount.amount
+        "credit": box_level_amount.credit if not is_calculated else None,
+        "debit": box_level_amount.debit  if not is_calculated else None,
+        "amount": box_level_amount.amount  if not is_calculated else calculated_box_amount.get(box_key, 0)
     }
 
+def create_box_group_record_for_dataless_box(box_key: str, entity_name: str, grouped_amount_result: GroupedAmountResult, calculated_box_amount: dict) -> dict:
+    row = {
+        "box_key": box_key,
+        "box_number": get_box_number(box_key),
+        "box_description": get_box_label_with_box_number(box_key)
+    }
+    return create_box_group_record(row, entity_name, grouped_amount_result, calculated_box_amount)
 
 def create_account_group_record(row: dict, entity_name: str, parent_entity_name: str, grouped_amount_result: GroupedAmountResult) -> dict:
     account_level_amount = grouped_amount_result.account_amounts[(
