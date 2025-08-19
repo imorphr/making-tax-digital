@@ -192,7 +192,7 @@ class TestBoxSettings(FrappeTestCase):
                 key=key,
                 new_filter=new_filter,
                 exclude_filter_keys=["from_date",
-                                     "to_date", "box_key", "company"]
+                                     "to_date", "box_key", "company", "show_line_items"]
             )
 
     @patch("making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings.frappe.render_template")

@@ -9,6 +9,7 @@ from making_tax_digital.report_utils.vat.vat_group_helper import group_data_hier
 from making_tax_digital.report_utils.vat.vat_report_data_helper import get_vat_report_columns
 from making_tax_digital.report_utils.vat.vat_report_summary_helper import get_summary_for_mtd_vat_return
 
+
 def execute(filters=None):
     if not filters or not filters.get("mtd_vat_return"):
         return None
@@ -16,7 +17,10 @@ def execute(filters=None):
     columns = get_vat_report_columns(filters)
     data = get_data(filters)
     box_and_account_level_amounts = get_box_and_account_level_amounts(data)
-    grouped_data = group_data_hierarchically(data, box_and_account_level_amounts, filters.get("show_line_items"))
+    show_missing_box_groups = filters.get("box_number") == "All"
+    doc = frappe.get_doc("MTD VAT Return", filters.get("mtd_vat_return"))
+    grouped_data = group_data_hierarchically(data, box_and_account_level_amounts, filters.get("show_line_items"), show_missing_box_groups, {
+                                             "totalVatDue": doc.total_vat_due, "netVatDue": doc.net_vat_due})
     summary = get_summary(filters)
     return columns, grouped_data, message, None, summary
 
@@ -40,6 +44,7 @@ def get_data(filters):
             voucher_subtype,
             voucher_no,
             taxes_and_charges,
+            taxes_and_charges_template_type,
             tax_category,
             item_code,
             item_name,
@@ -79,6 +84,7 @@ def get_conditions(filters):
 def get_summary(filters):
     mtd_vat_return = filters.get("mtd_vat_return")
     box_number = filters.get("box_number")
-    box_key = get_box_key_from_box_number(box_number) if box_number != "All" else None
+    box_key = get_box_key_from_box_number(
+        box_number) if box_number != "All" else None
     box_wise_summary = get_summary_for_mtd_vat_return(mtd_vat_return, box_key)
     return box_wise_summary

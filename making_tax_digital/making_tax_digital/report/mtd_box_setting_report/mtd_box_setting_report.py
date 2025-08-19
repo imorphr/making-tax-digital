@@ -16,7 +16,7 @@ def execute(filters=None):
     columns = get_vat_report_columns(filters)
     data = get_data(box_key, filters)
     box_and_account_level_amounts = get_box_and_account_level_amounts(data)
-    grouped_data = group_data_hierarchically(data, box_and_account_level_amounts, filters.get("show_line_items"))
+    grouped_data = group_data_hierarchically(data, box_and_account_level_amounts, filters.get("show_line_items"), 0)
     summary = get_summary(box_key, box_and_account_level_amounts.box_amounts)
     message = get_box_label_with_box_number(box_key) if box_key else None
     return columns, grouped_data, message, None, summary

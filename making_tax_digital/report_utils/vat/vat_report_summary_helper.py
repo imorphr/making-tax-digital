@@ -2,7 +2,7 @@ from typing import Dict
 import frappe
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
     BoxKey,
-    get_all_box_keys,
+    get_all_box_keys_order_by_box_number,
     get_box_label_with_box_number
 )
 from making_tax_digital.report_utils.vat.amount_calculator import AmountTotals
@@ -22,7 +22,7 @@ def get_summary(box_key: BoxKey, box_amounts: Dict[str, AmountTotals]):
 
 def get_summary_for_mtd_vat_return(mtd_vat_return: str, summary_for_box_key: BoxKey) -> list:
     box_wise_summary = {}
-    boxes = get_all_box_keys()
+    boxes = get_all_box_keys_order_by_box_number()
     doc = frappe.get_doc("MTD VAT Return", mtd_vat_return)
     for box_key in boxes:
         label = get_box_label_with_box_number(box_key)

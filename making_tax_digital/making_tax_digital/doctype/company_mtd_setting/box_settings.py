@@ -205,7 +205,7 @@ def get_box_keys_of_type_fetch() -> List[BoxKey]:
 
     return sorted(boxes, key=lambda key: settings[key]["box"])
 
-def get_all_box_keys() -> List[BoxKey]:
+def get_all_box_keys_order_by_box_number() -> List[BoxKey]:
     settings = get_box_metadata()
     return sorted(settings, key=lambda key: settings[key]["box"])
 
@@ -274,6 +274,9 @@ def get_box_label_with_box_number(key: BoxKey) -> str:
     metadata = get_box_metadata()
     return f"{metadata[key]['label']} ({metadata[key]['box']})"
 
+def is_calculated_box(key: BoxKey) -> bool:
+    metadata = get_box_metadata()
+    return metadata[key]["type"] == "CALCULATE"
 
 def ensure_settings_dict(
     settings: Union[str, Dict[BoxKey, BoxSettings]]

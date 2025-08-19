@@ -19,22 +19,22 @@ making_tax_digital.vat_report_client_helper = {
         const itemFields = making_tax_digital.vat_report_client_helper.itemFields;
         const extractFromPrefix = making_tax_digital.vat_report_client_helper.extractFromPrefix;
 
+        let val = null;
         if (column.fieldname === "entity_name") {
             const prefix = prefixMap[record_type];
-            return prefix ? extractFromPrefix(value, prefix) : value;
-        }
-
-        if (record_type === "ITEM") {
-            if (!itemFields.has(column.fieldname)) {
-                return "";
-            }
+            val = prefix ? extractFromPrefix(value, prefix) : value;
+        } else if (record_type === "ITEM" && !itemFields.has(column.fieldname)) {
+            val = ""
+        } else if (record_type !== "ITEM" && itemFields.has(column.fieldname)) {
+            val = "";
         } else {
-            if (itemFields.has(column.fieldname)) {
-                return "";
-            }
+            val = default_formatter(value, row, column, data);
         }
 
-        return default_formatter(value, row, column, data);
+        if (record_type === "BOX") {
+            val = val.bold();
+        }
+        return val;
     },
 
     extractFromPrefix: function (fullString, prefix) {
