@@ -147,5 +147,8 @@ function navigate_to_return(frm) {
     filter = {
         "mtd_vat_return": frm.doc.name
     }
+    // By default, Frappe moves long-running reports to "Prepared Reports" (executed in background).
+    // This flag forces Frappe to always run the report in real-time, even if the Prepared Report option is enabled.
+    filter.ignore_prepared_report = true;
     frappe.set_route("query-report", "MTD VAT Return Report", filter);
 }

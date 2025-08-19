@@ -46,6 +46,9 @@ function prepare_filter_route_argument_for_report(key, frm) {
     const filter = box_settings[key].filter;
     filter.company = frm.doc.company;
     filter.box_key = key;
+    // By default, Frappe moves long-running reports to "Prepared Reports" (executed in background).
+    // This flag forces Frappe to always run the report in real-time, even if the Prepared Report option is enabled.
+    filter.ignore_prepared_report = true;
     return filter;
 }
 
