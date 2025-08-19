@@ -9,10 +9,6 @@ const VATReturnStatus = Object.freeze({
 });
 
 frappe.ui.form.on("MTD VAT Return", {
-    onload: function (listview) {
-        frappe.require('/assets/making_tax_digital/js/mtd_utils.js', () => { console.log("MTDUtils loaded. This util is needed to prepare HMRC fraud prevention headers.") });
-    },
-
     refresh(frm) {
         set_form_actions(frm);
         set_headline_message(frm);
@@ -136,7 +132,7 @@ function prepare_return(frm) {
 function submit_return_to_hmrc(frm) {
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.send_vat_return_to_hmrc",
-        headers: window.making_tax_digital.MTDUtils.getMTDHeaders(),
+        headers: making_tax_digital.MTDUtils.getMTDHeaders(),
         args: {
             return_name: frm.doc.name,
         },

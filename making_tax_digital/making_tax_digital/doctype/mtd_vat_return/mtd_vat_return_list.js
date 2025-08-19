@@ -3,10 +3,6 @@
 
 frappe.listview_settings['MTD VAT Return'] = {
     has_indicator_for_draft: true,
-    onload: function (listview) {
-        frappe.require('/assets/making_tax_digital/js/mtd_utils.js', () => { console.log("MTDUtils loaded. This util is needed to prepare HMRC fraud prevention headers.") });
-    },
-
     refresh: function (listview) {
         // Replace default "New" with Sync button
         listview.page.clear_primary_action();
@@ -52,7 +48,7 @@ function sync_hmrc_obligations(listview) {
 
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations",
-        headers: window.making_tax_digital.MTDUtils.getMTDHeaders(),
+        headers: making_tax_digital.MTDUtils.getMTDHeaders(),
         callback: function (r) {
             show_sync_summary_dialog(r.message)
             buttonManager.resetToNormal();

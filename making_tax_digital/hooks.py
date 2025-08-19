@@ -30,7 +30,7 @@ app_include_js = "making_tax_digital.bundle.js"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/making_tax_digital/css/making_tax_digital.css"
-# web_include_js = "/assets/making_tax_digital/js/making_tax_digital.js"
+web_include_js = "making_tax_digital-web.bundle.js"
 
 # include custom scss in every website theme (without file extension ".scss")
 # website_theme_scss = "making_tax_digital/public/scss/website"
