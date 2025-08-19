@@ -1,8 +1,5 @@
 {% extends "templates/web.html" %}
 
-{% block script %}
-<script src="/assets/making_tax_digital/js/mtd_utils.js"></script>
-{% endblock %}
 
 {% block page_content %}
 <style>
@@ -376,7 +373,7 @@
     }
 
     getHeaders(apiKey) {
-      const headers = window.making_tax_digital.MTDUtils.getMTDHeaders();
+      const headers = making_tax_digital.MTDUtils.getMTDHeaders();
       headers["Content-Type"] = "application/json"
       const scenarioSelect = document.querySelector(`#tab-${apiKey} select.gov-test-scenario`);
       if (scenarioSelect) {
