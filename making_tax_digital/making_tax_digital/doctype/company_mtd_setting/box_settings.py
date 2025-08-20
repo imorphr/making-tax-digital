@@ -55,15 +55,15 @@ def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
         "vatDueSales": {
             "box": "Box 1",
             "label": "VAT Due Sales",
-            "description": "VAT due on sales and other outputs",
+            "description": "VAT due in the period on sales and other outputs",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "CREDIT_MINUS_DEBIT"
         },
         "vatDueAcquisitions": {
             "box": "Box 2",
-            "label": "VAT Due Acquisitions",
-            "description": "VAT due on acquisitions from other EC Member States",
+            "label": "VAT Due Acquisitions In NIR",
+            "description": "VAT due in the period on acquisitions of goods made in Northern Ireland from EU member states",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "DEBIT_MINUS_CREDIT"
@@ -78,7 +78,7 @@ def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
         "vatReclaimedCurrPeriod": {
             "box": "Box 4",
             "label": "VAT Reclaimed Current Period",
-            "description": "VAT reclaimed in current period on purchases and other inputs",
+            "description": "VAT reclaimed in the period on purchases and other inputs (including acquisitions from the EU)",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "DEBIT_MINUS_CREDIT"
@@ -86,14 +86,14 @@ def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
         "netVatDue": {
             "box": "Box 5",
             "label": "Net Vat Due",
-            "description": "Net VAT to be paid to Customs or reclaimed",
+            "description": "Net VAT to be paid to HMRC or reclaimed",
             "type": "CALCULATE",
-            "calculation_description": "Box 3 - Box 4"
+            "calculation_description": "Difference of Box 3 and Box 4"
         },
         "totalValueSalesExVAT": {
             "box": "Box 6",
             "label": "Sales Excluding VAT",
-            "description": "Total value of sales excluding VAT",
+            "description": "Total value of sales and all other outputs excluding any VAT",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "CREDIT_MINUS_DEBIT"
@@ -101,23 +101,23 @@ def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
         "totalValuePurchasesExVAT": {
             "box": "Box 7",
             "label": "Purchases Excluding VAT",
-            "description": "Total value of purchases excluding VAT",
+            "description": "Total value of purchases and all other inputs excluding any VAT",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "DEBIT_MINUS_CREDIT"
         },
         "totalValueGoodsSuppliedExVAT": {
             "box": "Box 8",
-            "label": "Goods Supplied Excluding VAT",
-            "description": "Total value of all goods supplied to other EC Member States",
+            "label": "Goods Supplied Excluding VAT From NIR To EU",
+            "description": "Total value of all supplies of goods and related costs, excluding any VAT, from Northern Ireland to EU member states",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "CREDIT_MINUS_DEBIT"
         },
         "totalAcquisitionsExVAT": {
             "box": "Box 9",
-            "label": "Acquisitions Excluding VAT",
-            "description": "Total value of acquisitions from EC Member States",
+            "label": "Acquisitions Excluding VAT From EU To NIR",
+            "description": "Total value of acquisitions of goods and related costs, excluding any VAT, in Northern Ireland from EU member states",
             "type": "FETCH",
             "calculation_description": None,
             "amount_calculation_direction": "DEBIT_MINUS_CREDIT"
