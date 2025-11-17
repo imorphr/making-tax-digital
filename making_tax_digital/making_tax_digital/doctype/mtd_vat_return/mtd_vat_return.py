@@ -37,6 +37,43 @@ class VATReturnStatus(str, Enum):
 
 
 class MTDVATReturn(Document):
+    # begin: auto-generated types
+    # This code is auto-generated. Do not modify anything in this block.
+
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from frappe.types import DF
+
+        amended_from: DF.Link | None
+        box_settings_html: DF.TextEditor | None
+        box_settings_json: DF.JSON | None
+        charge_ref_number: DF.Data | None
+        company: DF.Link
+        correlation_id: DF.Data | None
+        due: DF.Date | None
+        end: DF.Date
+        form_bundle_number: DF.Data | None
+        net_vat_due: DF.Currency
+        payment_indicator: DF.Data | None
+        period_key: DF.Data
+        processing_date: DF.Data | None
+        receipt_id: DF.Data | None
+        receipt_timestamp: DF.Data | None
+        received: DF.Date | None
+        source_json: DF.JSON | None
+        start: DF.Date
+        status: DF.Literal["Open", "Return Prepared", "Sent To HMRC", "Fulfilled"]
+        submission_receipt_json: DF.JSON | None
+        total_acquisitions_ex_vat: DF.Currency
+        total_value_goods_supplied_ex_vat: DF.Currency
+        total_value_purchases_ex_vat: DF.Currency
+        total_value_sales_ex_vat: DF.Currency
+        total_vat_due: DF.Currency
+        vat_due_acquisitions: DF.Currency
+        vat_due_sales: DF.Currency
+        vat_reclaimed_curr_period: DF.Currency
+    # end: auto-generated types
     @classmethod
     def sync_from_hmrc_obligation(cls, company: str, hmrc_obligation: HMRCObligation) -> bool:
         """

@@ -18,7 +18,8 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     ensure_all_box_settings_exist,
     ensure_filter_exists_for_each_box,
     get_box_label,
-    get_box_label_with_box_number
+    get_box_label_with_box_number,
+    is_calculated_box
 )
 
 
@@ -146,7 +147,8 @@ class TestBoxSettings(FrappeTestCase):
         updated = update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
-            new_filter='{"x": "y"}'  # Pay attention, new_filter is JSON string not dictionary
+            # Pay attention, new_filter is JSON string not dictionary
+            new_filter='{"x": "y"}'
         )
         self.assertEqual(
             updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"], {"x": "y"})
@@ -273,7 +275,7 @@ class TestBoxSettings(FrappeTestCase):
     def test_ensure_filter_exists_for_each_box_when_fetch_box_has_none_filter_should_raise(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
-        
+
         # Add filters with dummy values for all FETCH-type boxes
         for box_key, setting in settings.items():
             if metadata[box_key]["type"] == "FETCH":
@@ -411,3 +413,23 @@ class TestBoxSettings(FrappeTestCase):
     def test_get_box_label_with_box_number_when_invalid_key_should_raise_key_error(self):
         with self.assertRaises(KeyError):
             get_box_label_with_box_number("invalidKey")  # type: ignore
+
+    def test_is_calculated_box_when_box_key_of_calculated_box_is_passed_should_return_true(self):
+        calculated_boxes = [BoxKeyEnum.TOTAL_VAT_DUE, BoxKeyEnum.NET_VAT_DUE]
+        for key in calculated_boxes:
+            result = is_calculated_box(key)
+            self.assertTrue(result)
+
+    def test_is_calculated_box_when_box_key_of_fetch_box_is_passed_should_return_false(self):
+        fetched_boxes = [
+            BoxKeyEnum.VAT_DUE_SALES,
+            BoxKeyEnum.VAT_DUE_ACQUISITIONS,
+            BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD,
+            BoxKeyEnum.TOTAL_VALUE_SALES_EX_VAT,
+            BoxKeyEnum.TOTAL_VALUE_PURCHASES_EX_VAT,
+            BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT,
+            BoxKeyEnum.TOTAL_ACQUISITIONS_EX_VAT
+        ]
+        for key in fetched_boxes:
+            result = is_calculated_box(key)
+            self.assertFalse(result)

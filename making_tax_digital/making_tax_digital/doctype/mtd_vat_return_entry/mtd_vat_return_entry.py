@@ -7,6 +7,45 @@ from frappe.utils import now_datetime
 
 
 class MTDVATReturnEntry(Document):
+    # begin: auto-generated types
+    # This code is auto-generated. Do not modify anything in this block.
+
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from frappe.types import DF
+
+        account: DF.Link | None
+        account_type: DF.Data | None
+        amended_from: DF.Link | None
+        amount: DF.Currency
+        box_description: DF.Data | None
+        box_key: DF.Data | None
+        box_number: DF.Data | None
+        company: DF.Link | None
+        credit: DF.Currency
+        debit: DF.Currency
+        gl_entry: DF.Link | None
+        invoice_level_tax_rate: DF.Float
+        item_amount: DF.Currency
+        item_code: DF.Link | None
+        item_level_tax_rate: DF.Float
+        item_name: DF.Data | None
+        item_tax_template: DF.Link | None
+        mtd_vat_return: DF.Link | None
+        posting_date: DF.Date | None
+        qty: DF.Float
+        rate: DF.Currency
+        root_type: DF.Data | None
+        tax_amount: DF.Currency
+        tax_category: DF.Data | None
+        tax_rate: DF.Float
+        taxes_and_charges: DF.DynamicLink | None
+        taxes_and_charges_template_type: DF.Link | None
+        voucher_no: DF.DynamicLink | None
+        voucher_subtype: DF.SmallText | None
+        voucher_type: DF.Link | None
+    # end: auto-generated types
     @classmethod
     def insert_return_entries(cls, parent_mtd_vat_return, entries):
         if not entries:

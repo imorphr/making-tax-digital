@@ -17,6 +17,19 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
 
 
 class CompanyMTDSetting(Document):
+    # begin: auto-generated types
+    # This code is auto-generated. Do not modify anything in this block.
+
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from frappe.types import DF
+
+        box_settings_html: DF.TextEditor | None
+        box_settings_json: DF.JSON | None
+        company: DF.Link
+        mtd_connection: DF.Link
+    # end: auto-generated types
     @classmethod
     def get_box_filter_settings(cls, company: str) -> Dict[str, Any]:
         """
@@ -40,7 +53,7 @@ class CompanyMTDSetting(Document):
             self.populate_default_box_settings()
 
     def validate(self):
-        self.ensure_single_settings_per_company()
+        # self.ensure_single_settings_per_company()
         self.ensure_unique_mtd_connection()
         self.ensure_box_settings_exists()
 
@@ -48,19 +61,19 @@ class CompanyMTDSetting(Document):
         # Make box settings HTML field in sync with box settings json
         self.sync_box_settings_html_from_json()
 
-    def ensure_single_settings_per_company(self):
-        # Check if another settings document exists for this company
-        if self.company:
-            existing = frappe.db.exists(
-                "Company MTD Setting",
-                {"company": self.company,
-                 "name": ["!=", self.name]}
-            )
-        if existing:
-            frappe.throw(
-                ("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(
-                    self.company)
-            )
+    # def ensure_single_settings_per_company(self):
+    #     # Check if another settings document exists for this company
+    #     if self.company:
+    #         existing = frappe.db.exists(
+    #             "Company MTD Setting",
+    #             {"company": self.company,
+    #              "name": ["!=", self.name]}
+    #         )
+    #     if existing:
+    #         frappe.throw(
+    #             ("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(
+    #                 self.company)
+    #         )
 
     def ensure_unique_mtd_connection(self):
         # Check if the same mtd_connection is used in another company
