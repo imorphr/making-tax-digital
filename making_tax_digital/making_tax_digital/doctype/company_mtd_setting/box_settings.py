@@ -1,3 +1,6 @@
+# Copyright (c) 2025, Vimal Patel and contributors
+# For license information, please see license.txt
+
 import copy
 import json
 from enum import Enum
@@ -186,7 +189,7 @@ def render_settings_with_template(settings: Union[str, Dict[BoxKey, BoxSettings]
     merged_settings = copy.deepcopy(metadata)
 
     # Merge metadata with settings and send the merged object to the template
-    # So insie template we can access both metadata and settings in single object
+    # So inside template we can access both metadata and settings in single object
     for key in metadata:
         if key in settings and 'filter' in settings[key]:
             merged_settings[key]['filter'] = settings[key]['filter']

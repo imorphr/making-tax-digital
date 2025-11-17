@@ -5,6 +5,19 @@ import frappe
 from frappe.model.document import Document
 
 class MTDGeneralSettings(Document):
+    # begin: auto-generated types
+    # This code is auto-generated. Do not modify anything in this block.
+
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        from frappe.types import DF
+
+        multi_factor_header_reference_salt: DF.Password | None
+        obligation_last_sync: DF.Datetime | None
+        obligation_sync_lookback_years: DF.Int
+        show_sync_warning_after_days: DF.Int
+    # end: auto-generated types
     pass
 
 def get_obligation_sync_settings():
