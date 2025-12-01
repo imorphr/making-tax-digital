@@ -8,6 +8,16 @@ from typing import List, TypedDict, Literal, Dict, Any, Optional, Union, cast
 
 import frappe
 
+# Box   Meaning                             Notes
+# 1     VAT due on sales (outputs)          Includes reverse charge
+# 2     VAT due on EU acquisitions          Mostly North Ireland only now
+# 3     Total VAT due                       Box 1 + Box 2
+# 4     VAT reclaimable (inputs)            Includes import VAT
+# 5     Net VAT payable                     Box 3 − Box 4
+# 6     Total sales value (excl VAT)        All outputs
+# 7     Total purchases value (excl VAT)    All inputs
+# 8     Value of goods sold to EU           North Ireland only
+# 9     Value of goods bought from EU       North Ireland only
 
 class BoxKeyEnum(str, Enum):
     '''
@@ -24,7 +34,7 @@ class BoxKeyEnum(str, Enum):
     TOTAL_ACQUISITIONS_EX_VAT = "totalAcquisitionsExVAT"
 
 
-# Literal version (for type-safe function signatures)
+# Literal form of BoxKeyEnum(for type-safe function signatures)
 # Note: Here keys should match the entries in BoxKeyEnum
 BoxKey = Literal[
     "vatDueSales",
@@ -39,7 +49,8 @@ BoxKey = Literal[
 ]
 
 BoxType = Literal["FETCH", "CALCULATE"]
-AmountCalculationDirection = Literal["CREDIT_MINUS_DEBIT", "DEBIT_MINUS_CREDIT"]
+AmountCalculationDirection = Literal["CREDIT_MINUS_DEBIT",
+                                     "DEBIT_MINUS_CREDIT"]
 
 
 class BoxMetadata(TypedDict):
@@ -50,8 +61,10 @@ class BoxMetadata(TypedDict):
     calculation_description: Optional[str]
     amount_calculation_direction: Optional[AmountCalculationDirection]
 
+
 class BoxSettings(TypedDict):
     filter: Optional[Dict[str, Any]]
+
 
 def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
     return {
@@ -127,13 +140,15 @@ def get_box_metadata() -> Dict[BoxKey, BoxMetadata]:
         }
     }
 
+
 def init_box_settings() -> Dict[BoxKey, BoxSettings]:
     """Initialize box settings with default values."""
     metadata = get_box_metadata()
     settings: Dict[BoxKey, BoxSettings] = {}
     for key, meta in metadata.items():
         settings[key] = {
-            "filter": {} if meta["type"] == "FETCH" else None   # Initialize filter
+            # Initialize filter
+            "filter": {} if meta["type"] == "FETCH" else None
         }
     return settings
 
@@ -179,7 +194,8 @@ def update_filter_without_company_date_box_keys(
         settings=settings,
         key=key,
         new_filter=new_filter,
-        exclude_filter_keys=["from_date", "to_date", "box_key", "company", "show_line_items"]
+        exclude_filter_keys=["from_date", "to_date",
+                             "box_key", "company", "show_line_items"]
     )
 
 
@@ -208,9 +224,11 @@ def get_box_keys_of_type_fetch() -> List[BoxKey]:
 
     return sorted(boxes, key=lambda key: settings[key]["box"])
 
+
 def get_all_box_keys_order_by_box_number() -> List[BoxKey]:
     settings = get_box_metadata()
     return sorted(settings, key=lambda key: settings[key]["box"])
+
 
 def get_box_key_from_box_number(box_number: str) -> str:
     settings = get_box_metadata()
@@ -277,9 +295,11 @@ def get_box_label_with_box_number(key: BoxKey) -> str:
     metadata = get_box_metadata()
     return f"{metadata[key]['label']} ({metadata[key]['box']})"
 
+
 def is_calculated_box(key: BoxKey) -> bool:
     metadata = get_box_metadata()
     return metadata[key]["type"] == "CALCULATE"
+
 
 def ensure_settings_dict(
     settings: Union[str, Dict[BoxKey, BoxSettings]]

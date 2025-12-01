@@ -12,7 +12,7 @@ frappe.ui.form.on("Company MTD Setting", {
 
 function show_box_settings_if_form_is_not_new(frm) {
     const show = !frm.is_new();
-    frm.toggle_display('box_settings_html', show);      // Toggle visibility of child table
+    frm.toggle_display('box_settings_html', show);
     
     if (show) {
         frm.fields_dict.box_settings_html.$wrapper.html(frm.doc.box_settings_html);

@@ -1,6 +1,6 @@
 {
  "charts": [],
- "content": "[{\"id\":\"KoKV_5aBim\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\">Making Tax Digital</span>\",\"col\":12}},{\"id\":\"CRolGC8DVo\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD VAT Return\",\"col\":3}},{\"id\":\"agPASrmvOp\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Settings</b></span>\",\"col\":12}},{\"id\":\"MDViH53PXV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Company MTD Setting\",\"col\":3}},{\"id\":\"vFvGvkYqsV\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MTD General Settings\",\"col\":3}}]",
+ "content": "[{\"id\":\"mSVyKqc12b\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Shortcuts</b></span>\",\"col\":12}},{\"id\":\"7r4KwAzt3C\",\"type\":\"card\",\"data\":{\"card_name\":\"Return\",\"col\":3}},{\"id\":\"FXYvwp7cQj\",\"type\":\"card\",\"data\":{\"card_name\":\"Settings\",\"col\":3}}]",
  "creation": "2025-07-23 11:17:26.373437",
  "custom_blocks": [],
  "docstatus": 0,
@@ -12,8 +12,57 @@
  "indicator_color": "green",
  "is_hidden": 0,
  "label": "Making Tax Digital",
- "links": [],
- "modified": "2025-07-24 11:34:18.609674",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Return",
+   "link_count": 1,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "VAT Return",
+   "link_count": 0,
+   "link_to": "MTD VAT Return",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Settings",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Company Setting",
+   "link_count": 0,
+   "link_to": "Company MTD Setting",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "General Settings",
+   "link_count": 0,
+   "link_to": "MTD General Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2025-11-27 07:03:22.088687",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Making Tax Digital",
@@ -24,30 +73,6 @@
  "quick_lists": [],
  "roles": [],
  "sequence_id": 28.0,
- "shortcuts": [
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "MTD General Settings",
-   "link_to": "MTD General Settings",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "Company MTD Setting",
-   "link_to": "Company MTD Setting",
-   "stats_filter": "[]",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "MTD VAT Return",
-   "link_to": "MTD VAT Return",
-   "stats_filter": "[]",
-   "type": "DocType"
-  }
- ],
+ "shortcuts": [],
  "title": "Making Tax Digital"
 }

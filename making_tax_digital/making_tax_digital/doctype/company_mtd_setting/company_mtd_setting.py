@@ -53,27 +53,12 @@ class CompanyMTDSetting(Document):
             self.populate_default_box_settings()
 
     def validate(self):
-        # self.ensure_single_settings_per_company()
         self.ensure_unique_mtd_connection()
         self.ensure_box_settings_exists()
 
     def before_save(self):
         # Make box settings HTML field in sync with box settings json
         self.sync_box_settings_html_from_json()
-
-    # def ensure_single_settings_per_company(self):
-    #     # Check if another settings document exists for this company
-    #     if self.company:
-    #         existing = frappe.db.exists(
-    #             "Company MTD Setting",
-    #             {"company": self.company,
-    #              "name": ["!=", self.name]}
-    #         )
-    #     if existing:
-    #         frappe.throw(
-    #             ("Settings for company '{0}' already exist. Only one settings document is allowed per company.").format(
-    #                 self.company)
-    #         )
 
     def ensure_unique_mtd_connection(self):
         # Check if the same mtd_connection is used in another company

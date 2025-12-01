@@ -16,7 +16,7 @@ def get_summary(box_key: BoxKey, box_amounts: Dict[str, AmountTotals]):
             "label": f"{box_label}",
             "value": total_amount,
             "datatype": "Currency",
-             "currency": "GBP"
+            "currency": "GBP"
         }
     ]
 
