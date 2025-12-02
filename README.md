@@ -104,6 +104,7 @@ Select the following APIs:
         Obligations (MTD)
         VAT (MTD)
         Create Test User
+        Test Fraud Prevention Headers
 
 6. Click "Add your application". 
 The portal will ask you to subscribe to email notification topics. Select all relevant topics.
