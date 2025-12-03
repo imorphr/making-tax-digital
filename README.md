@@ -45,7 +45,9 @@ Run following command on the machine where the Frappe development server is runn
 ngrok http http://<site>.localhost:8000 --host-header=<site>.localhost
 ```
 Example:
+```
 ngrok http http://mymtdvat.localhost:8000 --host-header=mymtdvat.localhost
+```
 
 Ngrok will generate a public HTTPS URL.  
 This URL will be used as the **OAuth Redirect URI** when registering your application on the HMRC Developer Hub.
@@ -59,7 +61,10 @@ To update the Redirect URI, open the MariaDB console:
 ```
 bench --site <site name> mariadb
 ```
-Example: bench --site mymtdvat.localhost mariadb
+Example:
+```
+bench --site mymtdvat.localhost mariadb
+```
 
 Now run the following SQL query in the MariaDB console.  
 Replace `<site with localhost url exclude https>` with the existing localhost portion,  
@@ -68,10 +73,14 @@ and replace `<ngrok public url exclude https>` with the public URL shown by ngro
 ```sql
 UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, '<site with localhost url exclude https>', '<ngrok public url exclude https>') WHERE name = '<name/id of MTD connected app record>';
 ```
-Example: UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, 'mymtdvat.localhost:8000', 'db8435fdf056.ngrok-free.app') WHERE name = 'cu6kqaul37';
+Example:
+```sql
+UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, 'mymtdvat.localhost:8000', 'db8435fdf056.ngrok-free.app') WHERE name = 'cu6kqaul37';
+```
 
 After this, refresh the MTD Connected App page and confirm that the Redirect URI reflects the ngrok URL.
 In the example above, the Redirect URI becomes:
+
 https://db8435fdf056.ngrok-free.app/api/method/frappe.integrations.doctype.connected_app.connected_app.callback/cu6kqaul37
 
 ### 3. Registering Developer Account on HMRC Developer Hub
