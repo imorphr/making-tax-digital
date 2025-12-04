@@ -11,6 +11,7 @@ from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_gene
     update_last_sync_timestamp
 )
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return.mtd_vat_return import MTDVATReturn
+from making_tax_digital.mtd_logger import get_logger
 
 @frappe.whitelist()
 def should_sync_obligations() -> dict:
@@ -109,6 +110,3 @@ def get_date_range_for_obligation_sync(obligation_sync_settings) -> dict[str, da
     from_date = date(from_year, 1, 1)
     to_date = today
     return {"from_date": from_date, "to_date": to_date}
-
-def get_logger():
-    return frappe.logger("mtd_sync_obligations", allow_site=True)

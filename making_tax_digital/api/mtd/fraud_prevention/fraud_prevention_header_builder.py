@@ -1,6 +1,7 @@
 # Copyright (c) 2025, Vimal Patel and contributors
 # For license information, please see license.txt
 
+import json
 import uuid
 from datetime import datetime, timezone
 from urllib.parse import quote
@@ -8,6 +9,7 @@ import frappe
 from making_tax_digital.api.mtd.fraud_prevention.ip_chain_analyzer import IPChainAnalyzer
 from making_tax_digital.api.mtd.fraud_prevention.display_header_validator import DisplayHeaderValidator
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import get_gov_client_multi_factor_header_value
+from making_tax_digital.mtd_logger import get_logger
 
 #Question: If any header value is not available then should we skip that header or set it to empty string?
 class FraudPreventionHeaderBuilder:
@@ -159,6 +161,16 @@ class FraudPreventionHeaderBuilder:
     def set_vendor_forwarded_hops(self) -> "FraudPreventionHeaderBuilder":
         hops = []
         hop_ips = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_ip_chain_containing_only_public_ip()
+        ip_chain_debug_info = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_debug_info()
+        get_logger().warning(f"IP Chain Debug Info: ${json.dumps(ip_chain_debug_info, indent=2)}")
+        get_logger().warning(f"REMOTE_ADDR: {self.client_request_headers.environ.get('REMOTE_ADDR')}")
+        get_logger().warning(f"REMOTE_PORT: {self.client_request_headers.environ.get('REMOTE_PORT')}")
+        get_logger().warning(f"SERVER_NAME: {self.client_request_headers.environ.get('SERVER_NAME')}")
+        get_logger().warning(f"SERVER_PORT: {self.client_request_headers.environ.get('SERVER_PORT')}")
+        get_logger().warning(f"HTTP_HOST: {self.client_request_headers.environ.get('HTTP_HOST')}")
+        get_logger().warning(f"XFF: ${self.client_request_headers.get('X-Forwarded-For') or self.client_request_headers.get('x-forwarded-for') or self.client_request_headers.get('X-FORWARDED-FOR') or self.client_request_headers.environ.get('X-Forwarded-For') or self.client_request_headers.environ.get('x-forwarded-for') or self.client_request_headers.environ.get('X-FORWARDED-FOR')}")
+        get_logger().warning(f"Forwarded: ${self.client_request_headers.get('Forwarded') or self.client_request_headers.get('forwarded') or self.client_request_headers.get('FORWARDED') or self.client_request_headers.environ.get('Forwarded') or self.client_request_headers.environ.get('forwarded') or self.client_request_headers.environ.get('FORWARDED')}")
+        # get_logger().info(f"client_request_headers: ${json.dumps(self.client_request_headers, indent=2)}")
         if len(hop_ips) > 1:
             client_public_ip = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_client_public_ip()
             server_public_ip = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_server_public_ip()
