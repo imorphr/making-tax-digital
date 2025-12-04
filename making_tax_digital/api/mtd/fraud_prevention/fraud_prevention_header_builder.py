@@ -84,10 +84,7 @@ class FraudPreventionHeaderBuilder:
 
         self.headers[self.GOV_CLIENT_DEVICE_ID] = str(val)
         return self
-
-
-    # Hint: To be implemented later if HMRC says this header is must
-    # Question: If HMRC says it is must, Frappe supports 2FA. So will have to query frappe for these details.
+   
     def set_multi_factor(self) -> "FraudPreventionHeaderBuilder":
         self.headers[self.GOV_CLIENT_MULTI_FACTOR] = get_gov_client_multi_factor_header_value(self.user)  
         return self
@@ -244,4 +241,4 @@ class FraudPreventionHeaderBuilderFactory:
         Returns the remote port as a string.
         This is used to set the client public port in fraud prevention headers.
         """
-        return str(frappe.local.request.environ.get('REMOTE_PORT', '')) if frappe.local.request else ''
+        return str(frappe.local.request.environ.get('REMOTE_PORT', '')) if frappe.local.request and frappe.local.request.environ else ''
