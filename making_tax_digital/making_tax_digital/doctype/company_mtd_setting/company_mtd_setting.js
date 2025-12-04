@@ -53,7 +53,11 @@ function prepare_filter_route_argument_for_report(key, frm) {
 }
 
 function add_test_custom_action(frm) {
-    if (frm.is_new() || !frappe.boot.developer_mode) {
+    // if (frm.is_new() || !frappe.boot.developer_mode) {
+    //     return;
+    // }
+
+    if (frm.is_new()) {
         return;
     }
 
