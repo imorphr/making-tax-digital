@@ -1,6 +1,17 @@
-# Making Tax Digital
+# Making Tax Digital (MTD) for VAT – Frappe/ERPNext Integration
 
-This app works with UK Government's MTD initiative. It uses MTD API to submit VAT return.
+The **Making Tax Digital (MTD) for VAT App** is a Frappe/ERPNext application that enables UK VAT-registered businesses to submit VAT Returns directly to **HMRC** using the official **HMRC VAT (MTD) APIs**.  
+This app is designed for ERPNext users who need a seamless, secure, and fully compliant way to file VAT returns online without leaving their ERP system.
+
+Built using the Frappe framework (Python backend + JavaScript frontend), the app provides:
+
+- A complete OAuth 2.0 integration with HMRC’s sandbox and production environments  
+- Automated retrieval of VAT obligations  
+- Submission of VAT returns directly to HMRC  
+- Retrieval of VAT return details
+- Fraud Prevention Headers as required by HMRC  
+- A user-friendly interface inside ERPNext  
+- Tools and utilities to support development, testing, and sandbox connectivity
 
 ## VAT Settings
 ### Financial Year End
