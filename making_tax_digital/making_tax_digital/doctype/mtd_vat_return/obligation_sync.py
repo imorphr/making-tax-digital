@@ -11,7 +11,7 @@ from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_gene
     update_last_sync_timestamp
 )
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return.mtd_vat_return import MTDVATReturn
-from making_tax_digital.mtd_logger import get_logger
+from making_tax_digital.mtd_logger import get_mtd_logger
 
 @frappe.whitelist()
 def should_sync_obligations() -> dict:
@@ -47,10 +47,10 @@ def sync_obligations_for_all_companies():
     }
 
     for setting in company_mtd_settings:
-        get_logger().info(f"Starting obligation sync for company {setting.company}")
+        get_mtd_logger().info(f"Obligation Sync: Starting obligation sync for company {setting.company}")
         try:
-            get_logger().info(
-                f"obligations will be fetched from {sync_range['from_date']} to {sync_range['to_date']} for company {setting.company}")
+            get_mtd_logger().info(
+                f"Obligation Sync: obligations will be fetched from {sync_range['from_date']} to {sync_range['to_date']} for company {setting.company}")
             changed = sync_obligations_for_company(setting.company, sync_range["from_date"], sync_range["to_date"])
             if changed:
                 sync_result["updated"].append(setting.company)
@@ -58,7 +58,7 @@ def sync_obligations_for_all_companies():
                 sync_result["unupdated"].append(setting.company)
         except Exception as e:
             sync_result["failed"].append(setting.company)
-            get_logger().exception(f"An error occurred while syncing obligations for company {setting.company}")
+            get_mtd_logger().exception(f"Obligation Sync: An error occurred while syncing obligations for company {setting.company}")
 
     if len(sync_result["failed"]) > 0:
         if len(sync_result["updated"]) > 0:
@@ -95,11 +95,11 @@ def sync_obligations_for_company(company: str, from_date: date, to_date: date) -
         updated = MTDVATReturn.sync_from_hmrc_obligation(company, ob)
         if updated:
             change_found = True
-            get_logger().info(
-                f"Change found for, MTD VAT Return record with company {company} and period key {ob['periodKey']}.")
+            get_mtd_logger().info(
+                f"Obligation Sync: Change found for, MTD VAT Return record with company {company} and period key {ob['periodKey']}.")
         else:
-            get_logger().info(
-                f"No Change found for, MTD VAT Return record with company {company} and period key {ob['periodKey']}.")
+            get_mtd_logger().info(
+                f"Obligation Sync: No Change found for, MTD VAT Return record with company {company} and period key {ob['periodKey']}.")
 
     return change_found
 

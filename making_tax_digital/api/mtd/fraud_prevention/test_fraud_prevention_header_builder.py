@@ -4,6 +4,7 @@ import uuid
 from urllib.parse import quote
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilder
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import update_latest_mfa_login
+from making_tax_digital.api.mtd.fraud_prevention.server_public_ip_resolver import ServerPublicIPResolver
 
 #TODO: Only positive test cases are written. Negative test cases should be written later.
 class TestFraudPreventionHeaderBuilder(FrappeTestCase):
@@ -20,9 +21,10 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.cookies = {
             "ERPNext-MTD-Gov-Client-Device-Id": self.device_id
         }
-        self.remote_addr = "23.0.113.150"
+        self.remote_addr = "172.17.0.1" # private ip
         self.remote_port = "50111"
         self.builder = FraudPreventionHeaderBuilder(self.user, self.request_headers, self.cookies, self.remote_addr, self.remote_port)
+        self.server_public_ip = ServerPublicIPResolver.get_public_ip()
 
     def test_set_connection_method_sets_web_app_via_server(self):
         self.builder.set_connection_method()
@@ -109,9 +111,9 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.builder.set_vendor_forwarded_hops()
         forwarded_value = self.builder.headers[self.builder.GOV_VENDOR_FORWARDED]
         expected = ",".join([
-            f"by=23.0.113.150&for=23.219.117.195",  # by server for client
+            f"by={self.server_public_ip}&for=23.219.117.195",  # by server for client
             f"by=150.172.238.178&for=23.219.117.195",
-            f"by=23.0.113.150&for=150.172.238.178"
+            f"by={self.server_public_ip}&for=150.172.238.178"
         ])
 
         self.assertEqual(forwarded_value, expected)
@@ -126,7 +128,7 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
 
     def test_set_vendor_public_ip_sets_value(self):
         self.builder.set_vendor_public_ip()
-        self.assertEqual(self.builder.headers[self.builder.GOV_VENDOR_PUBLIC_IP], self.remote_addr)
+        self.assertEqual(self.builder.headers[self.builder.GOV_VENDOR_PUBLIC_IP], self.server_public_ip)
 
     def test_set_vendor_version_sets_expected_format(self):
         self.builder.set_vendor_version()
