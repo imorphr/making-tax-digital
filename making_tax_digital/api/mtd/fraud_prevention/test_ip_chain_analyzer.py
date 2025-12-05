@@ -323,19 +323,34 @@ class TestIPChainAnalyzer(FrappeTestCase):
         server_public_ip = ServerPublicIPResolver.get_public_ip()
         self.assertEqual(analyzer.get_server_public_ip(), server_public_ip)
 
+    def test_get_server_public_ip_when_request_header_has_server_ip_should_return_it_instead_of_resolving_server_ip(self):
+        """
+        If client request headers are having server public ip then give it priority instead of resolving server public ip again.
+        """
+        analyzer = TestIPChainAnalyzerFactory.create(
+            x_forwarded_for='10.0.0.1, 192.168.1.1',
+            remote_addr='172.16.0.1',
+            server_ip_resolved_by_client='18.170.31.13' # Client resolved server public IP
+        )
+        server_public_ip = ServerPublicIPResolver.get_public_ip()
+        self.assertEqual(analyzer.get_server_public_ip(), '18.170.31.13')
+        self.assertNotEqual(analyzer.get_server_public_ip(), server_public_ip)
 
 class TestIPChainAnalyzerFactory:
     @staticmethod
     def create(
         x_forwarded_for: str = None,
         forwarded: str = None,
-        remote_addr: str = "8.8.8.8"
+        remote_addr: str = "8.8.8.8",
+        server_ip_resolved_by_client: str = None
     ) -> IPChainAnalyzer:
         headers = {}
         if x_forwarded_for is not None:
             headers["X-Forwarded-For"] = x_forwarded_for
         if forwarded is not None:
             headers["Forwarded"] = forwarded
+        if server_ip_resolved_by_client is not None:
+            headers[IPChainAnalyzer.CUSTOM_CLIENT_HEADER_VENDOR_PUBLIC_IP] = server_ip_resolved_by_client
         return IPChainAnalyzer(headers=headers, remote_addr=remote_addr)
     
     @staticmethod

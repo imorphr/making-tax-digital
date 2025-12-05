@@ -26,7 +26,7 @@ making_tax_digital.MTDUtils = class {
     return crypto.randomUUID();
   }
 
-  static getMTDHeaders() {
+  static async getMTDHeaders() {
     const utcOffsetFormat = this.getLocalTimezoneOffset();
 
     let deviceId = this.getCookie("ERPNext-MTD-Gov-Client-Device-Id");
@@ -35,6 +35,8 @@ making_tax_digital.MTDUtils = class {
       this.setCookie("ERPNext-MTD-Gov-Client-Device-Id", deviceId);
     }
 
+    const host_public_ip = await making_tax_digital.UrlToIpResolver.resolvePublicIP(window.location.hostname);
+
     const headers = {
       'Accept': 'application/json',
       // 'Content-Type': 'application/json',
@@ -42,7 +44,8 @@ making_tax_digital.MTDUtils = class {
       'ERPNext-MTD-Gov-Client-Browser-JS-User-Agent': window.navigator.userAgent,
       'ERPNext-MTD-Gov-Client-Screens': `width=${window.screen.width}&height=${window.screen.height}&scaling-factor=${window.devicePixelRatio}&colour-depth=${window.screen.colorDepth}`,
       'ERPNext-MTD-Gov-Client-Timezone': utcOffsetFormat,
-      'ERPNext-MTD-Gov-Client-Window-Size': `width=${window.innerWidth}&height=${window.innerHeight}`
+      'ERPNext-MTD-Gov-Client-Window-Size': `width=${window.innerWidth}&height=${window.innerHeight}`,
+      'ERPNext-MTD-Gov-Vendor-Public-IP': host_public_ip || ""
     };
 
     return headers;
