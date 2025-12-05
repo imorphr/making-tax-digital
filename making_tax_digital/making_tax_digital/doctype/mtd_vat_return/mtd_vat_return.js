@@ -129,10 +129,11 @@ function prepare_return(frm) {
     });
 }
 
-function submit_return_to_hmrc(frm) {
+async function submit_return_to_hmrc(frm) {
+    const headers = await making_tax_digital.MTDUtils.getMTDHeaders();
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.send_vat_return_to_hmrc",
-        headers: making_tax_digital.MTDUtils.getMTDHeaders(),
+        headers: headers,
         args: {
             return_name: frm.doc.name,
         },

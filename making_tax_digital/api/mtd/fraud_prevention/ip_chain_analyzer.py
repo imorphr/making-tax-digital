@@ -46,6 +46,8 @@ class IPChainAnalyzer:
         hops = analyzer.get_public_chain()
     """
 
+    CUSTOM_CLIENT_HEADER_VENDOR_PUBLIC_IP = "ERPNext-MTD-Gov-Vendor-Public-IP"
+
     def __init__(self, headers: dict, remote_addr: str):
         self.headers = headers or {}
         self.remote_addr = remote_addr
@@ -103,9 +105,12 @@ class IPChainAnalyzer:
         return chain
 
     def get_ip_chain_containing_only_public_ip(self):
-        chain_containing_public_ips = [ip for ip in self.get_ip_chain_from_xff_or_forwarded() if self.is_public_ip(ip)]
+        chain_containing_public_ips = [
+            ip for ip in self.get_ip_chain_from_xff_or_forwarded() if self.is_public_ip(ip)]
         if len(chain_containing_public_ips) > 0:
-            server_public_ip = ServerPublicIPResolver.get_public_ip()
+            # If client request headers are having server public ip then give it priority.
+            # But If not then get server public ip from ServerPublicIPResolver
+            server_public_ip = self.resolve_server_public_ip()
             if server_public_ip and server_public_ip not in chain_containing_public_ips:
                 chain_containing_public_ips.append(server_public_ip)
         return chain_containing_public_ips
@@ -116,7 +121,7 @@ class IPChainAnalyzer:
 
     def get_server_public_ip(self):
         public_chain = self.get_ip_chain_containing_only_public_ip()
-        return public_chain[-1] if len(public_chain) > 1 else ServerPublicIPResolver.get_public_ip()
+        return public_chain[-1] if len(public_chain) > 1 else self.resolve_server_public_ip()
 
     def get_debug_info(self):
         return {
@@ -128,3 +133,10 @@ class IPChainAnalyzer:
             "client_public_ip": self.get_client_public_ip(),
             "server_public_ip": self.get_server_public_ip()
         }
+
+    def resolve_server_public_ip(self):
+        # If client request headers are having server public ip then give it priority.
+        # But If not then get server public ip from ServerPublicIPResolver
+        server_public_ip = self.headers.get(
+            self.CUSTOM_CLIENT_HEADER_VENDOR_PUBLIC_IP) or ServerPublicIPResolver.get_public_ip()
+        return server_public_ip

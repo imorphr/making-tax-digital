@@ -372,8 +372,8 @@
       }
     }
 
-    getHeaders(apiKey) {
-      const headers = making_tax_digital.MTDUtils.getMTDHeaders();
+    async getHeaders(apiKey) {
+      const headers = await making_tax_digital.MTDUtils.getMTDHeaders();
       headers["Content-Type"] = "application/json"
       const scenarioSelect = document.querySelector(`#tab-${apiKey} select.gov-test-scenario`);
       if (scenarioSelect) {
@@ -388,7 +388,7 @@
 
     async call(apiKey) {
       const url = this.getApiUrl(apiKey);
-      const headers = this.getHeaders(apiKey);
+      const headers = await this.getHeaders(apiKey);
       const body = this.getRequestBody(apiKey);
       // Note: frappe.call in public page is not allowing to pass additional headers so using fetch directly
       const res = await fetch(url, {

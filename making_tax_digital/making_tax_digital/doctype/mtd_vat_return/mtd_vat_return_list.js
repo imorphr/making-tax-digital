@@ -38,17 +38,17 @@ function show_sync_obligations_warning(listview) {
     });
 }
 
-function sync_hmrc_obligations(listview) {
+async function sync_hmrc_obligations(listview) {
     const buttonManager = new ButtonManager(listview.page.btn_primary);
 
     if (buttonManager.isDisabled()) return; // Prevent double-clicks
 
     buttonManager.disable();
     buttonManager.addSpinner();
-
+    const headers = await making_tax_digital.MTDUtils.getMTDHeaders();
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations",
-        headers: making_tax_digital.MTDUtils.getMTDHeaders(),
+        headers: headers,
         callback: function (r) {
             show_sync_summary_dialog(r.message)
             buttonManager.resetToNormal();
