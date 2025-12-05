@@ -9,7 +9,7 @@ import frappe
 from making_tax_digital.api.mtd.fraud_prevention.ip_chain_analyzer import IPChainAnalyzer
 from making_tax_digital.api.mtd.fraud_prevention.display_header_validator import DisplayHeaderValidator
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import get_gov_client_multi_factor_header_value
-from making_tax_digital.mtd_logger import get_logger
+from making_tax_digital.mtd_logger import get_mtd_logger
 
 #Question: If any header value is not available then should we skip that header or set it to empty string?
 class FraudPreventionHeaderBuilder:
@@ -160,25 +160,23 @@ class FraudPreventionHeaderBuilder:
     # Concern: Same questions and conserns as method set_client_public_ip
     def set_vendor_forwarded_hops(self) -> "FraudPreventionHeaderBuilder":
         hops = []
-        hop_ips = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_ip_chain_containing_only_public_ip()
-        ip_chain_debug_info = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_debug_info()
-        get_logger().error(f"IP Chain Debug Info: ${json.dumps(ip_chain_debug_info, indent=2)}")
-        get_logger().error(f"REMOTE_ADDR: {self.client_request_headers.environ.get('REMOTE_ADDR')}")
-        get_logger().error(f"REMOTE_PORT: {self.client_request_headers.environ.get('REMOTE_PORT')}")
-        get_logger().error(f"SERVER_NAME: {self.client_request_headers.environ.get('SERVER_NAME')}")
-        get_logger().error(f"SERVER_PORT: {self.client_request_headers.environ.get('SERVER_PORT')}")
-        get_logger().error(f"HTTP_HOST: {self.client_request_headers.environ.get('HTTP_HOST')}")
-        get_logger().error(f"XFF: {self.client_request_headers.get('X-Forwarded-For') or self.client_request_headers.get('x-forwarded-for') or self.client_request_headers.get('X-FORWARDED-FOR') or self.client_request_headers.environ.get('X-Forwarded-For') or self.client_request_headers.environ.get('x-forwarded-for') or self.client_request_headers.environ.get('X-FORWARDED-FOR')}")
-        get_logger().error(f"Forwarded: {self.client_request_headers.get('Forwarded') or self.client_request_headers.get('forwarded') or self.client_request_headers.get('FORWARDED') or self.client_request_headers.environ.get('Forwarded') or self.client_request_headers.environ.get('forwarded') or self.client_request_headers.environ.get('FORWARDED')}")
-        # get_logger().info(f"client_request_headers: ${json.dumps(self.client_request_headers, indent=2)}")
+        ip_chain_analyzer = IPChainAnalyzer(self.client_request_headers, self.remote_addr)
+        hop_ips = ip_chain_analyzer.get_ip_chain_containing_only_public_ip()
+        ip_chain_debug_info = ip_chain_analyzer.get_debug_info()
+        get_mtd_logger().info(f"set_vendor_forwarded_hops: X-Forwarded-For: {ip_chain_debug_info.get('X-Forwarded-For')}")
+        get_mtd_logger().info(f"set_vendor_forwarded_hops: Forwarded: {ip_chain_debug_info.get('Forwarded')}")
+        get_mtd_logger().info(f"set_vendor_forwarded_hops: chain_containing_only_public_ip: {ip_chain_debug_info.get('chain_containing_only_public_ip')}")
+        get_mtd_logger().info(f"set_vendor_forwarded_hops: client_public_ip: {ip_chain_debug_info.get('client_public_ip')}")
+        get_mtd_logger().info(f"set_vendor_forwarded_hops: server_public_ip: {ip_chain_debug_info.get('server_public_ip')}")
         if len(hop_ips) > 1:
-            client_public_ip = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_client_public_ip()
-            server_public_ip = IPChainAnalyzer(self.client_request_headers, self.remote_addr).get_server_public_ip()
+            client_public_ip = ip_chain_analyzer.get_client_public_ip()
+            server_public_ip = ip_chain_analyzer.get_server_public_ip()
             hops.append(f"by={quote(server_public_ip)}&for={quote(client_public_ip)}")
-            for i in range(len(hop_ips) - 1):
-                for_ip = hop_ips[i]
-                by_ip = hop_ips[i + 1]
-                hops.append(f"by={quote(by_ip)}&for={quote(for_ip)}")
+            if len(hop_ips) > 2:
+                for i in range(len(hop_ips) - 1):
+                    for_ip = hop_ips[i]
+                    by_ip = hop_ips[i + 1]
+                    hops.append(f"by={quote(by_ip)}&for={quote(for_ip)}")
             
             self.headers[self.GOV_VENDOR_FORWARDED] = ",".join(hops)
         else:

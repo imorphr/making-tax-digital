@@ -1,13 +1,14 @@
 import ipaddress
 import re
 
+from making_tax_digital.api.mtd.fraud_prevention.server_public_ip_resolver import ServerPublicIPResolver
+
+
 class IPChainAnalyzer:
     """
     IPChainAnalyzer reconstructs the full request IP chain from HTTP headers
     (X-Forwarded-For, Forwarded) and server connection info, with the goal of 
-    extracting the public client IP and the public IP of the last visible hop
-    (proxy/load balancer) ahead of the web server — typically required for 
-    regulatory or logging purposes.
+    extracting the public client IP and the public Server IP.
 
     This implementation is tuned specifically for environments like Frappe
     applications that integrate with UK HMRC's MTD APIs, where correct
@@ -22,7 +23,11 @@ class IPChainAnalyzer:
             Forwarded header is fully RFC 7239-compliant and supports multiple entries.
             This parser extracts the `for` fields only, safely handling IPv6 and quotes.
 
-    2. remote_addr (frappe.local.request.remote_addr) is always appended last.
+    2. ServerPublicIPResolver is used to get the server's public IP. This class
+        uses 3rd party api call to determine the server's public IP. Please read
+        the documentation of ServerPublicIPResolver for more details.
+
+    3. remote_addr (frappe.local.request.remote_addr) is always appended last.
        - Reason: It represents the last visible hop before the app server 
          (typically NGINX or Load Balancer). If XFF/Forwarded miss this, we add it.
 
@@ -30,21 +35,9 @@ class IPChainAnalyzer:
        - Reason: We want IPs visible from the public internet, as per HMRC rules.
          Private, loopback, and link-local addresses are excluded.
 
-    4. **Server IP Detection:**
-       - We deliberately do **not** use `socket.gethostbyname` or other local
-         introspection (e.g., getting IPs from network interfaces).
-       - Reason: In cloud environments (like AWS), servers can have multiple
-         network interfaces, NAT gateways, or private IPs. These are unreliable
-         indicators of the actual public IP seen by the outside world.
-       - In real-world deployments, Frappe web servers are **always** behind 
-         proxies or load balancers (e.g., NGINX, AWS ALB).
-       - Therefore, `frappe.local.request.remote_addr` is treated as the final 
-         public IP address seen by clients and HMRC, and used as the public 
-         "server IP" for fraud prevention headers.
-
-    5. The resulting "IP chain" should give us:
+    4. The resulting "IP chain" should give us:
        - First public IP = client public IP
-       - Last public IP = public IP of the last visible hop (proxy or server)
+       - Last public IP = server public IP
     ---------------------------------------------------------------------------
     Typical Usage:
         analyzer = IPChainAnalyzer(frappe.local.request.headers, frappe.local.request.remote_addr)
@@ -81,7 +74,8 @@ class IPChainAnalyzer:
         if not forwarded_header:
             return []
 
-        entries = [entry.strip() for entry in forwarded_header.split(",") if entry.strip()]
+        entries = [entry.strip()
+                   for entry in forwarded_header.split(",") if entry.strip()]
         ip_list = []
 
         for entry in entries:
@@ -93,7 +87,7 @@ class IPChainAnalyzer:
 
         return ip_list
 
-    def get_full_ip_chain(self):
+    def get_ip_chain_from_xff_or_forwarded(self):
         chain = []
 
         xff_ips = self.get_xff_ip_list()
@@ -109,7 +103,12 @@ class IPChainAnalyzer:
         return chain
 
     def get_ip_chain_containing_only_public_ip(self):
-        return [ip for ip in self.get_full_ip_chain() if self.is_public_ip(ip)]
+        chain_containing_public_ips = [ip for ip in self.get_ip_chain_from_xff_or_forwarded() if self.is_public_ip(ip)]
+        if len(chain_containing_public_ips) > 0:
+            server_public_ip = ServerPublicIPResolver.get_public_ip()
+            if server_public_ip and server_public_ip not in chain_containing_public_ips:
+                chain_containing_public_ips.append(server_public_ip)
+        return chain_containing_public_ips
 
     def get_client_public_ip(self):
         public_chain = self.get_ip_chain_containing_only_public_ip()
@@ -117,14 +116,14 @@ class IPChainAnalyzer:
 
     def get_server_public_ip(self):
         public_chain = self.get_ip_chain_containing_only_public_ip()
-        return public_chain[-1] if len(public_chain) > 1 else None
+        return public_chain[-1] if len(public_chain) > 1 else ServerPublicIPResolver.get_public_ip()
 
     def get_debug_info(self):
         return {
             "X-Forwarded-For": self.headers.get("X-Forwarded-For"),
             "Forwarded": self.headers.get("Forwarded"),
             "remote_addr": self.remote_addr,
-            "full_chain": self.get_full_ip_chain(),
+            "ip_chain_from_xff_or_forwarded": self.get_ip_chain_from_xff_or_forwarded(),
             "chain_containing_only_public_ip": self.get_ip_chain_containing_only_public_ip(),
             "client_public_ip": self.get_client_public_ip(),
             "server_public_ip": self.get_server_public_ip()
