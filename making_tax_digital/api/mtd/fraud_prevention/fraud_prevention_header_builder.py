@@ -115,7 +115,7 @@ class FraudPreventionHeaderBuilder:
         return self
 
     def set_client_public_port(self) -> "FraudPreventionHeaderBuilder":
-        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = self.remote_port if self.remote_port else ""
+        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = ""
         return self
 
     # Hint: The client browser should use "window.screen" to get height, width, scaling-factor and colour-depth
