@@ -84,9 +84,9 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         iso_utc_pattern = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"  # ISO 8601 format: yyyy-MM-ddTHH:mm:ss.sssZ
         self.assertRegex(timestamp, iso_utc_pattern, msg=f"Timestamp '{timestamp}' does not match expected format yyyy-MM-ddTHH:mm:ss.sssZ")
 
-    def test_set_client_public_port_sets_value(self):
+    def test_set_client_public_port_sets_empty_value_always(self):
         self.builder.set_client_public_port()
-        self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_PUBLIC_PORT], self.builder.remote_port)
+        self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_PUBLIC_PORT], "")
 
     def test_set_client_screens_sets_value(self):
         self.builder.set_client_screens()
