@@ -92,6 +92,7 @@ def get_box_and_account_level_amounts(data: list[dict]) -> GroupedAmountResult:
             account_amounts[account_key].debit += debit
             account_amounts[account_key].amount += amount
 
+    box_amounts = apply_hmrc_rounding(box_amounts)
     return GroupedAmountResult(
         box_amounts=dict(box_amounts),
         account_amounts=dict(account_amounts)
@@ -100,13 +101,42 @@ def get_box_and_account_level_amounts(data: list[dict]) -> GroupedAmountResult:
 
 def get_total_vat_due_box3_amount(box_wise_amount: Dict[BoxKey, float]):
     box_1_amount = box_wise_amount.get(BoxKeyEnum.VAT_DUE_SALES.value) or 0
-    box_2_amount = box_wise_amount.get(BoxKeyEnum.VAT_DUE_ACQUISITIONS.value) or 0
+    box_2_amount = box_wise_amount.get(
+        BoxKeyEnum.VAT_DUE_ACQUISITIONS.value) or 0
     total = box_1_amount + box_2_amount
-    return total
+    return flt(total, 2)
 
 
 def get_net_vat_due_box5_amount(box_wise_amount: Dict[BoxKey, float]):
     box_3_amount = box_wise_amount.get(BoxKeyEnum.TOTAL_VAT_DUE.value) or 0
-    box_4_amount = box_wise_amount.get(BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value) or 0
+    box_4_amount = box_wise_amount.get(
+        BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value) or 0
     total = abs(box_3_amount - box_4_amount)
-    return total
+    return flt(total, 2)
+
+
+def apply_hmrc_rounding(box_amounts: Dict[str, AmountTotals]) -> Dict[str, AmountTotals]:
+    """
+    Applies HMRC rounding rules to box-level totals *only*.
+    For Box 6 to 9, number should be whole number with only 00 allowed as decimal
+    points. (ex. 145.00)
+    And for the rest of the boxes 2 decimal pointsare allowed. (ex. 145.33)
+    """
+    BOXES_WITH_WHOLE_AMOUNT = {
+        BoxKeyEnum.TOTAL_VALUE_SALES_EX_VAT,
+        BoxKeyEnum.TOTAL_VALUE_PURCHASES_EX_VAT,
+        BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT,
+        BoxKeyEnum.TOTAL_ACQUISITIONS_EX_VAT
+    }
+
+    for box_key, totals in box_amounts.items():
+        if box_key in BOXES_WITH_WHOLE_AMOUNT:
+            totals.credit = flt(round(totals.credit), 2)
+            totals.debit = flt(round(totals.debit), 2)
+            totals.amount = flt(round(totals.amount), 2)
+        else:
+            totals.credit = flt(totals.credit, 2)
+            totals.debit = flt(totals.debit, 2)
+            totals.amount = flt(totals.amount, 2)
+
+    return box_amounts

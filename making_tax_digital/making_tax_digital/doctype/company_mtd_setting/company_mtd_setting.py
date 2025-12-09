@@ -29,6 +29,7 @@ class CompanyMTDSetting(Document):
         box_settings_json: DF.JSON | None
         company: DF.Link
         mtd_connection: DF.Link
+        vat_scheme: DF.Literal["", "Annual Accounting", "Retail", "Exemption"]
     # end: auto-generated types
     @classmethod
     def get_box_filter_settings(cls, company: str) -> Dict[str, Any]:

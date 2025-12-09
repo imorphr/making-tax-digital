@@ -130,6 +130,11 @@ function prepare_return(frm) {
 }
 
 async function submit_return_to_hmrc(frm) {
+    const is_confirmed_declaration = await confirm_declaration(frm);
+    if (!is_confirmed_declaration) {
+        return;
+    }
+
     const headers = await making_tax_digital.MTDUtils.getMTDHeaders();
     frappe.call({
         method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.send_vat_return_to_hmrc",
@@ -152,4 +157,44 @@ function navigate_to_return(frm) {
     // This flag forces Frappe to always run the report in real-time, even if the Prepared Report option is enabled.
     filter.ignore_prepared_report = true;
     frappe.set_route("query-report", "MTD VAT Return Report", filter);
+}
+
+async function confirm_declaration(frm) {
+    let is_confirmed = false;
+    const declaration = await frappe.call({
+        method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.get_declaration_text",
+        args: {
+            company: frm.doc.company
+        }
+    });
+
+    const declaration_text = `<b>${declaration.message.business.header}</b>
+    <br>
+    ${declaration.message.business.body}
+    <br>
+    <br>
+    <b>${declaration.message.agent.header}</b>
+    <br>
+    ${declaration.message.agent.body}`
+
+    await new Promise((resolve, reject) => {
+        var d = new frappe.ui.Dialog({
+            title: "Confirm",
+            primary_action_label: "No",
+            primary_action: () => {
+                is_confirmed = false;
+                d.hide();
+                resolve();
+            },
+            secondary_action_label: "Yes",
+            secondary_action: () => {
+                is_confirmed = true;
+                d.hide();
+                resolve();
+            },
+        });
+        d.$body.append(`<p class="frappe-confirm-message">${declaration_text}</p>`);
+        d.show();
+    });
+    return is_confirmed;
 }

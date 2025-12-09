@@ -56,7 +56,7 @@ class MTDVATReturn(Document):
         form_bundle_number: DF.Data | None
         net_vat_due: DF.Currency
         payment_indicator: DF.Data | None
-        period_key: DF.Data
+        period_key: DF.Data | None
         processing_date: DF.Data | None
         receipt_id: DF.Data | None
         receipt_timestamp: DF.Data | None
