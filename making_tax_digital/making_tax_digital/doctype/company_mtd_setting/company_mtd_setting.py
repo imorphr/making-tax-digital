@@ -8,7 +8,7 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     BoxKey,
     clone_box_settings,
     ensure_all_box_settings_exist,
-    ensure_filter_exists_for_each_box,
+    ensure_filter_exists_for_each_mandatory_box,
     get_box_setting,
     init_box_settings,
     render_settings_with_template,
@@ -45,7 +45,7 @@ class CompanyMTDSetting(Document):
             frappe.throw(f"No MTD settings found for company '{company}'.")
 
         doc.validate()
-        doc.ensure_filter_exists_for_each_box()
+        doc.ensure_filter_exists_for_each_mandatory_box()
         return doc.get_box_settings_as_dictionary()
 
     def before_validate(self):
@@ -78,8 +78,8 @@ class CompanyMTDSetting(Document):
     def ensure_box_settings_exists(self):
         ensure_all_box_settings_exist(self.box_settings_json)
 
-    def ensure_filter_exists_for_each_box(self):
-        ensure_filter_exists_for_each_box(self.box_settings_json)
+    def ensure_filter_exists_for_each_mandatory_box(self):
+        ensure_filter_exists_for_each_mandatory_box(self.box_settings_json)
 
     def get_box_settings_as_dictionary(self):
         return clone_box_settings(self.box_settings_json)

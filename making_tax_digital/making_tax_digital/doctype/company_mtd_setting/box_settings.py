@@ -52,6 +52,13 @@ BoxType = Literal["FETCH", "CALCULATE"]
 AmountCalculationDirection = Literal["CREDIT_MINUS_DEBIT",
                                      "DEBIT_MINUS_CREDIT"]
 
+MANDATORY_BOXES = [
+    BoxKeyEnum.VAT_DUE_SALES,
+    BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD,
+    BoxKeyEnum.TOTAL_VALUE_SALES_EX_VAT,
+    BoxKeyEnum.TOTAL_VALUE_PURCHASES_EX_VAT
+]
+
 
 class BoxMetadata(TypedDict):
     box: str
@@ -253,12 +260,12 @@ def ensure_all_box_settings_exist(settings: Union[str, Dict[BoxKey, BoxSettings]
             f"Missing box settings for keys: {missing_str}")
 
 
-def ensure_filter_exists_for_each_box(settings: Union[str, Dict[BoxKey, BoxSettings]]) -> None:
+def ensure_filter_exists_for_each_mandatory_box(settings: Union[str, Dict[BoxKey, BoxSettings]]) -> None:
     """Raise ValidationError if any FETCH-type box is missing a valid filter."""
     settings = ensure_settings_dict(settings)
     metadata = get_box_metadata()
     for key in metadata.keys():
-        if metadata[key]["type"] == "FETCH":
+        if metadata[key]["type"] == "FETCH" and key in MANDATORY_BOXES:
             if key not in settings or "filter" not in settings[key] or not settings[key]["filter"] or not isinstance(settings[key]["filter"], dict):
                 frappe.throw(
                     f"Missing or invalid filter for '{get_box_label_with_box_number(key)}'. Please go to 'Company MTD Setting' and configure box filters."

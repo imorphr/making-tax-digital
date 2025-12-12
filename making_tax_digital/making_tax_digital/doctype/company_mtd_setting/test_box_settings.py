@@ -16,7 +16,7 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     render_settings_with_template,
     clone_box_settings,
     ensure_all_box_settings_exist,
-    ensure_filter_exists_for_each_box,
+    ensure_filter_exists_for_each_mandatory_box,
     get_box_label,
     get_box_label_with_box_number,
     is_calculated_box
@@ -257,7 +257,7 @@ class TestBoxSettings(FrappeTestCase):
         self.assertIn("Missing box settings for keys: netVatDue",
                       str(context.exception))
 
-    def test_ensure_filter_exists_for_each_box_when_all_fetch_boxes_have_filters_should_not_raise(self):
+    def test_ensure_filter_exists_for_each_mandatory_box_when_all_mandatory_fetch_boxes_have_filters_should_not_raise(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
 
@@ -267,12 +267,32 @@ class TestBoxSettings(FrappeTestCase):
                 setting["filter"] = {"dummy_key": "dummy_value"}
 
         try:
-            ensure_filter_exists_for_each_box(settings)
+            ensure_filter_exists_for_each_mandatory_box(settings)
         except Exception:
             self.fail(
-                "ensure_filter_exists_for_each_box raised unexpectedly for valid filters")
+                "ensure_filter_exists_for_each_mandatory_box raised unexpectedly for valid filters")
+            
+    def test_ensure_filter_exists_for_each_mandatory_box_when_non_mandatory_fetch_box_has_no_filter_should_not_raise(self):
+        settings = init_box_settings()
+        metadata = get_box_metadata()
 
-    def test_ensure_filter_exists_for_each_box_when_fetch_box_has_none_filter_should_raise(self):
+        # Add filters with dummy values for all FETCH-type boxes
+        for box_key, setting in settings.items():
+            if metadata[box_key]["type"] == "FETCH":
+                setting["filter"] = {"dummy_key": "dummy_value"}
+
+        # Now assign {} or None to non mandatory box filter
+        settings[BoxKeyEnum.VAT_DUE_ACQUISITIONS]["filter"] = None
+        settings[BoxKeyEnum.TOTAL_ACQUISITIONS_EX_VAT]["filter"] = {}
+        settings[BoxKeyEnum.TOTAL_VALUE_GOODS_SUPPLIED_EX_VAT]["filter"] = None
+
+        try:
+            ensure_filter_exists_for_each_mandatory_box(settings)
+        except Exception:
+            self.fail(
+                "ensure_filter_exists_for_each_mandatory_box raised unexpectedly for non mandatory box filters")
+
+    def test_ensure_filter_exists_for_each_mandatory_box_when_fetch_box_has_none_filter_should_raise(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
 
@@ -285,12 +305,12 @@ class TestBoxSettings(FrappeTestCase):
         settings["vatDueSales"]["filter"] = None
 
         with self.assertRaises(ValidationError) as context:
-            ensure_filter_exists_for_each_box(settings)
+            ensure_filter_exists_for_each_mandatory_box(settings)
 
         self.assertIn(f"Missing or invalid filter for '{get_box_label_with_box_number('vatDueSales')}'", str(
             context.exception))
 
-    def test_ensure_filter_exists_for_each_box_when_fetch_box_has_empty_filter_dict_should_raise(self):
+    def test_ensure_filter_exists_for_each_mandatory_box_when_fetch_box_has_empty_filter_dict_should_raise(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
 
@@ -300,15 +320,15 @@ class TestBoxSettings(FrappeTestCase):
                 setting["filter"] = {"dummy_key": "dummy_value"}
 
         # Now assign {} to vatDueSales filter
-        settings["vatDueAcquisitions"]["filter"] = {}
+        settings["vatDueSales"]["filter"] = {}
 
         with self.assertRaises(ValidationError) as context:
-            ensure_filter_exists_for_each_box(settings)
+            ensure_filter_exists_for_each_mandatory_box(settings)
 
-        self.assertIn(f"Missing or invalid filter for '{get_box_label_with_box_number('vatDueAcquisitions')}'", str(
+        self.assertIn(f"Missing or invalid filter for '{get_box_label_with_box_number('vatDueSales')}'", str(
             context.exception))
 
-    def test_ensure_filter_exists_for_each_box_when_fetch_box_has_non_dict_filter_should_raise(self):
+    def test_ensure_filter_exists_for_each_mandatory_box_when_fetch_box_has_non_dict_filter_should_raise(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
 
@@ -320,12 +340,12 @@ class TestBoxSettings(FrappeTestCase):
         settings["vatReclaimedCurrPeriod"]["filter"] = "invalid_filter_type"
 
         with self.assertRaises(ValidationError) as context:
-            ensure_filter_exists_for_each_box(settings)
+            ensure_filter_exists_for_each_mandatory_box(settings)
 
         self.assertIn(f"Missing or invalid filter for '{get_box_label_with_box_number('vatReclaimedCurrPeriod')}'", str(
             context.exception))
 
-    def test_ensure_filter_exists_for_each_box_when_all_invalid_fetch_filters_should_raise_first(self):
+    def test_ensure_filter_exists_for_each_mandatory_box_when_all_invalid_fetch_filters_should_raise_first(self):
         settings = init_box_settings()
         metadata = get_box_metadata()
 
@@ -338,7 +358,7 @@ class TestBoxSettings(FrappeTestCase):
         settings["vatDueAcquisitions"]["filter"] = {}
 
         with self.assertRaises(ValidationError) as context:
-            ensure_filter_exists_for_each_box(settings)
+            ensure_filter_exists_for_each_mandatory_box(settings)
 
         # The first invalid key should be raised
         self.assertIn(f"Missing or invalid filter for '{get_box_label_with_box_number('vatDueSales')}'", str(
