@@ -6,6 +6,7 @@ from frappe.utils import now_datetime, get_datetime
 
 from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.api.mtd.vat import HMRCVATClient
+from making_tax_digital.hmrc_config import HMRCConfigFactory
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import (
     get_obligation_sync_settings,
     update_last_sync_timestamp
@@ -87,6 +88,12 @@ def sync_obligations_for_company(company: str, from_date: date, to_date: date) -
     # TODO: better if hmrc_client.fetch_obligations take date objects
     from_date = from_date.strftime("%Y-%m-%d")
     to_date = to_date.strftime("%Y-%m-%d")
+
+    # - Debug Purpose - Start -
+    if not HMRCConfigFactory().is_production_environment():
+        from_date = date(2018, 1, 1)
+        to_date = date(2019, 1, 1)
+    # - Debug Purpose - end -
 
     hmrc_client = HMRCVATClient(company)
     response = hmrc_client.fetch_obligations(from_date, to_date)
