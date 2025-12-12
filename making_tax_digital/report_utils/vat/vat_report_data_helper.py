@@ -233,7 +233,14 @@ def get_data_using_box_setting_filter(company, box_key, from_date, to_date):
     if not box_setting:
         frappe.throw(_("Box setting not found for company: {0} box: {1}").format(company, box_key))
 
-    filter = copy.deepcopy(box_setting.get("filter"))
+    filter = copy.deepcopy(box_setting.get("filter")) if box_setting.get("filter") else {}
+    if not filter:
+        # Method CompanyMTDSetting.get_box_filter_settings is checking that filter
+        # should be present for all mandatory boxes but for non mandatory boxes
+        # it is possible that filter is not configured. So in that case when filter
+        # is not defined return empty list as data for that box.
+        return []
+    
     filter.update({
         "company": company,
         "from_date": from_date,
