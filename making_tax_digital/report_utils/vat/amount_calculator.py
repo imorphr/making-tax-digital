@@ -71,10 +71,16 @@ def get_box_and_account_level_amounts(data: list[dict]) -> GroupedAmountResult:
     if data is not None:
         for row in data:
             gl_entry = row.get("gl_entry")
-            if gl_entry in seen_gl_entries:
+            # A single GL Entry can belong to multiple VAT boxes.
+            # However, within a given box, the same GL Entry must be counted only once.
+            # Therefore, the gl_entry_key is composed of (box_key + gl_entry).
+            # This ensures within a box one gl entry is considered only once,
+            # while still allowing the same GL Entry to appear in different boxes.
+            gl_entry_key = f"{row.get('box_key')}::{gl_entry}" 
+            if gl_entry_key in seen_gl_entries:
                 continue
 
-            seen_gl_entries.add(gl_entry)
+            seen_gl_entries.add(gl_entry_key)
             box_key = row.get("box_key")
             account = row.get("account")
             # Account key should include box key also because same account can appear in multiple boxes
