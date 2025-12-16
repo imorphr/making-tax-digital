@@ -49,6 +49,7 @@ class FraudPreventionHeaderBuilder:
     COMPANY_NAME = "iMORPHr Ltd"
 
     APP_NAME = "making_tax_digital"
+    HMRC_REGISTERED_APP_NAME = "iMORPHr-ERPNext"
     DEFAULT_APP_VERSION = "1.0.0"
 
     def __init__(self, user: str, client_request_headers: dict, cookies: dict, remote_addr: str, remote_port: str):
@@ -140,10 +141,9 @@ class FraudPreventionHeaderBuilder:
         return self
 
     # Question: Additional fields need to contain the user’s identifiers. This includes the identifier that the user signs into the application with, for example username, email or phone number. If there is an internal identifier, you should include it too.
-    # Question: as key "my-application" is used, should we use application name or product name?
     def set_client_user_ids(self) -> "FraudPreventionHeaderBuilder":
         encoded_user = quote(self.user)  # percent encoded value
-        self.headers[self.GOV_CLIENT_USER_IDS] = f"my-application={encoded_user}"
+        self.headers[self.GOV_CLIENT_USER_IDS] = f"{self.HMRC_REGISTERED_APP_NAME}={encoded_user}"
         return self
 
     # Question: Validate format?
