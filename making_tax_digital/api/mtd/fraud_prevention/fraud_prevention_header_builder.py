@@ -196,7 +196,7 @@ class FraudPreventionHeaderBuilder:
 
     # Question: Is it ok to set company name here as HMRC allows company name too in place of product name. Or should we set product name?
     def set_vendor_product_name(self) -> "FraudPreventionHeaderBuilder":
-        self.headers[self.GOV_VENDOR_PRODUCT_NAME] = quote(self.COMPANY_NAME)
+        self.headers[self.GOV_VENDOR_PRODUCT_NAME] = quote(self.HMRC_REGISTERED_APP_NAME)
         return self
     
     def set_vendor_version(self) -> "FraudPreventionHeaderBuilder":
