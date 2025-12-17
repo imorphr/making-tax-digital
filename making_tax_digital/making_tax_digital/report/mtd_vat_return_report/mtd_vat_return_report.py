@@ -26,6 +26,23 @@ def execute(filters=None):
 
 
 def get_data(filters):
+    # IMPORTANT:
+    # The ORDER BY sequence is critical when rendering data using the DataTable tree view.
+    # DataTable does NOT understand parent–child relationships based on data fields.
+    # Instead, the tree structure is inferred purely from:
+    #   1) the order of records, and
+    #   2) the indent value (which is assigned later).
+    #
+    # For the tree to render correctly, child records MUST immediately follow
+    # their corresponding parent records in the result set.
+    #
+    # Therefore, records must be ordered in the same sequence as the intended
+    # tree hierarchy. In this report, the hierarchy is:
+    #   Box → Account → GL Entry → Item
+    #
+    # The ORDER BY clause below must follow this exact hierarchy so that
+    # parent and child rows appear together and the DataTable tree behaves correctly.
+
     query = f"""
         SELECT
             box_key,

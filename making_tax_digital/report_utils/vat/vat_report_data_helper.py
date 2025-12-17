@@ -292,6 +292,27 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 
     # 5. Need to check scenario with Tax template chekboxes - "Is this Tax included in Basic Rate?, Considered In Paid Amount"
 
+    # === IMPORTANT ===:
+    # The ORDER BY sequence is critical when rendering data using the DataTable tree view.
+    # DataTable does NOT understand parent–child relationships based on data fields.
+    # Instead, the tree structure is inferred purely from:
+    #   1) the order of records, and
+    #   2) the indent value (which is assigned later).
+    #
+    # For the tree to render correctly, child records MUST immediately follow
+    # their corresponding parent records in the result set.
+    #
+    # Therefore, records must be ordered in the same sequence as the intended
+    # tree hierarchy. In this report, the hierarchy is:
+    #   Box → Account → GL Entry → Item
+    #
+    # The ORDER BY clause below must follow this exact hierarchy so that
+    # parent and child rows appear together and the DataTable tree behaves correctly.
+    # Little clearification: In order by clause of sql query, box is not included 
+    # because all records returned by sql query belong to single box
+    # And box is added later. That is why box is not present in sql query order by clause
+
+
     if not amount_calculation_direction:
         frappe.throw(_("Amount Calculation Direction is required."))
 
