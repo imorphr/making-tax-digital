@@ -116,7 +116,18 @@ class FraudPreventionHeaderBuilder:
         return self
 
     def set_client_public_port(self) -> "FraudPreventionHeaderBuilder":
-        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = ""
+        # X-Client-Port is a custom header added by Frappe Cloud’s Nginx.
+        # Since the TCP connection terminates at the reverse proxy, the API server
+        # cannot see the actual remote port of the client.
+        # The reverse proxy (Nginx) is therefore responsible for capturing
+        # the true client port and forwarding it via this header.
+        client_port_obtained_from_http_header = self.client_request_headers.get("X-Client-Port")
+        remote_port_from_req_obj = self.remote_port
+        get_mtd_logger().info(f"Client port resolution: TEST LOG X-Real-IP: {self.client_request_headers.get('X-Real-IP')}")
+        get_mtd_logger().info(f"Client port resolution: client_port_obtained_from_http_header: {client_port_obtained_from_http_header}")
+        get_mtd_logger().info(f"Client port resolution: remote_port_from_req_obj: {remote_port_from_req_obj}")
+        self.headers[self.GOV_CLIENT_PUBLIC_PORT] = client_port_obtained_from_http_header or remote_port_from_req_obj or ""
+        get_mtd_logger().info(f"Client port resolution: set value: {self.headers[self.GOV_CLIENT_PUBLIC_PORT]}")
         return self
 
     # Hint: The client browser should use "window.screen" to get height, width, scaling-factor and colour-depth
