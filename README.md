@@ -1,31 +1,35 @@
-# Making Tax Digital (MTD) for VAT – Frappe/ERPNext Integration
+# Making Tax Digital (MTD) for VAT - Frappe/ERPNext Integration
 
-The **Making Tax Digital (MTD) for VAT App** is a Frappe/ERPNext application that enables UK VAT-registered businesses to submit VAT Returns directly to **HMRC** using the official **HMRC VAT (MTD) APIs**.  
-This app is designed for ERPNext users who need a seamless, secure, and fully compliant way to file VAT returns online without leaving their ERP system.
+The **Making Tax Digital (MTD) for VAT** app enables UK VAT-registered businesses to file VAT returns from ERPNext directly to **HMRC** using official HMRC MTD VAT APIs.
 
-Built using the Frappe framework (Python backend + JavaScript frontend), the app provides:
+It is built on the Frappe framework:
 
-- A complete OAuth 2.0 integration with HMRC’s sandbox and production environments  
-- Automated retrieval of VAT obligations  
-- Submission of VAT returns directly to HMRC  
-- Retrieval of VAT return details
-- Fraud Prevention Headers as required by HMRC  
-- A user-friendly interface inside ERPNext  
-- Tools and utilities to support development, testing, and sandbox connectivity
+## What This App Provides
+- HMRC OAuth 2.0 integration through Frappe Connected App
+- VAT obligation sync from HMRC
+- VAT return preparation using configurable box filters
+- VAT return submission to HMRC
+- Submission receipt capture (correlation, receipt, processing metadata)
+- HMRC fraud prevention header support
+- VAT reporting and traceable return evidence
 
-## VAT Settings
-### Financial Year End
-In ERPNext, Financial Year End is driven by `Financial Year` doctype.
-### VAT Scheme
-  1. VAT Flat Rate Scheme
-  2. VAT Annual Accounting Scheme
-  3. VAT Cash Accounting Scheme
-### VAT Period
-### VAT Number
+## Key Functional Areas
+- Company-level HMRC connection and box settings
+- Global MTD settings (including sync behavior)
+- Obligation synchronization into local return records
+- Return lifecycle:
+  - `Open`
+  - `Return Prepared`
+  - `Sent To HMRC`
+  - `Fulfilled`
 
-## License
-
-bsl-1.0
+## Typical Workflow
+1. Configure company MTD connection and box filters.
+2. Sync VAT obligations from HMRC.
+3. Prepare VAT return for the tax period.
+4. Review computed values and evidence data.
+5. Submit to HMRC.
+6. Track submission receipt and status updates.
 
 ## How to use HMRC VAT APIs in Development Environment
 
@@ -192,7 +196,6 @@ which confirms that HMRC has issued an access token.
 >   by replacing the old ngrok URL with the newly generated one.
 >
 >You must complete these steps each time your ngrok URL changes, otherwise HMRC OAuth authentication will fail.
-
 
 
 

@@ -1,0 +1,60 @@
+# Making Tax Digital Agent Guide
+
+## Purpose
+This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
+
+## Session Start Rule
+- At the beginning of every new session, review specs under `specs/` before implementing changes.
+- Use `specs/overview.md` first, then open topic-specific spec files.
+
+## Technology
+- This app uses Frappe framework and it is dependent on ERPNext app
+- For any changes try to do it in frappe native way (idiomatic way). 
+- Frappe has Backend language as Python.
+- Frappe has Frontend language as JavaScript.
+
+## Code style
+- Use spaces for indentation, not tabs.
+
+## HMRC References
+- When implementing or validating HMRC-facing behavior, consult official HMRC documentation and API documentation as needed.
+- HMRC Developer Hub: `https://developer.service.hmrc.gov.uk/`
+- HMRC API Documentation Index: `https://developer.service.hmrc.gov.uk/api-documentation/docs/api`
+- HMRC VAT MTD API: `https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/vat-api/1.0`
+- HMRC VAT MTD end-to-end service guide: `https://developer.service.hmrc.gov.uk/guides/vat-mtd-end-to-end-service-guide/`
+
+## Unit Testing
+
+### Testing Scope
+- It is always good practice to write unit tests for changes. And always we should try to cover 100% python code by unit tests.
+
+### Test Type Constraints
+- Write **only Python unit tests**.
+- Ignore JavaScript unit tests.
+
+### Python Test Standards
+- Use `FrappeTestCase` as the base class for test cases unless explicitly told to use different base class.
+- Use assertion methods provided by `FrappeTestCase` (for example: `self.assertEqual`, `self.assertTrue`, `self.assertIn`, etc.).
+
+### Naming and Location Conventions
+- Place DocType tests in the same DocType folder. That is how frappe creates the test files for DocType.
+- Test file names must start with `test_` and use snake_case.
+- Test classes should use `Test<ClassOrFeatureName>` naming and inherit from `FrappeTestCase` as mentioned earlier.
+- Test methods should use `test_when_<behavior_or_scenario>_then_<result_or_error>` naming.
+
+### Default Behavior
+- When asked to add tests for change, follow the above rules by default unless explicitly overridden in the request.
+
+### How To Run Python Unit Tests (This Project)
+- Environment: run tests inside the Frappe dev Docker container.
+- Required runtime inputs:
+  - Docker container ID (or container name)
+  - Frappe site name
+- If container ID or site name is not provided in the request, ask for them before running tests.
+- Enable tests on the site (if needed):
+  - `docker exec -i <container_id_or_name> bash -lc 'cd /workspace/development/frappe-bench && bench --site <site_name> set-config allow_tests true'`
+- Run all Python tests for app:
+  - `docker exec -i <container_id_or_name> bash -lc 'cd /workspace/development/frappe-bench && bench --site <site_name> run-tests --app making_tax_digital`
+- Run a specific Python test module:
+  - `docker exec -i <container_id_or_name> bash -lc 'cd /workspace/development/frappe-bench && bench --site <site_name> run-tests --app making_tax_digital --module <module_file_path>'`
+- Prefer running targeted modules while developing tests for faster feedback. At the end, run all tests for the app.
