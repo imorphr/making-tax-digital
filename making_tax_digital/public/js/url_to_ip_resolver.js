@@ -26,10 +26,11 @@ making_tax_digital.UrlToIpResolver = class {
 
     static API_URL = "https://dns.google/resolve";
     static CACHE_TTL = 15 * 60 * 1000; // 15 minutes in ms
+    static FETCH_TIMEOUT_MS = 5000;
 
-    // class-level cache
-    static _cachedIp = null;
-    static _cachedTimestamp = null;
+    // class-level cache, keyed by normalized hostname
+    // { [hostname]: { ip: string, timestamp: number } }
+    static _cache = {};
 
     // --------------------------------------------------------------
 
@@ -37,24 +38,31 @@ making_tax_digital.UrlToIpResolver = class {
         /**
          * Returns the resolved public IP from cache or fresh lookup.
          */
-        if (this._cachedIp && this._cachedTimestamp) {
-            const age = Date.now() - this._cachedTimestamp;
+        const normalizedHostname = this._normalizeHostname(hostname);
+        if (!normalizedHostname) {
+            return null;
+        }
+
+        const cachedEntry = this._cache[normalizedHostname];
+        if (cachedEntry && cachedEntry.ip && cachedEntry.timestamp) {
+            const age = Date.now() - cachedEntry.timestamp;
             if (age < this.CACHE_TTL) {
-                console.log("##### Using cached DNS IP:", this._cachedIp);
-                return this._cachedIp;
+                return cachedEntry.ip;
             }
         }
 
-        const freshIp = await this._fetchWithRetry(hostname);
+        const freshIp = await this._fetchWithRetry(normalizedHostname);
 
         if (freshIp) {
-            this._cachedIp = freshIp;
-            this._cachedTimestamp = Date.now();
+            this._cache[normalizedHostname] = {
+                ip: freshIp,
+                timestamp: Date.now()
+            };
             return freshIp;
         }
 
         // If API failed → return stale cache if available
-        return this._cachedIp;
+        return cachedEntry ? cachedEntry.ip : null;
     }
 
     // --------------------------------------------------------------
@@ -65,9 +73,15 @@ making_tax_digital.UrlToIpResolver = class {
          * Never throws.
          */
         for (let attempt = 1; attempt <= 3; attempt++) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), this.FETCH_TIMEOUT_MS);
+
             try {
                 const url = `${this.API_URL}?name=${encodeURIComponent(hostname)}&type=A`;
-                const resp = await fetch(url, { method: "GET" });
+                const resp = await fetch(url, {
+                    method: "GET",
+                    signal: controller.signal
+                });
 
                 if (!resp.ok) continue;
 
@@ -75,13 +89,25 @@ making_tax_digital.UrlToIpResolver = class {
 
                 if (data.Answer && data.Answer.length > 0) {
                     const firstARecord = data.Answer.find(a => a.type === 1);
-                    if (firstARecord) return firstARecord.data;
+                    if (firstARecord) {
+                        return firstARecord.data;
+                    }
                 }
             } catch (e) {
                 // Ignore errors silently
+            } finally {
+                clearTimeout(timeoutId);
             }
         }
 
         return null;
+    }
+
+    static _normalizeHostname(hostname) {
+        if (!hostname || typeof hostname !== "string") {
+            return "";
+        }
+
+        return hostname.trim().toLowerCase();
     }
 }
