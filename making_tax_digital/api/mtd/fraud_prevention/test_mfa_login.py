@@ -2,7 +2,7 @@ import hashlib
 import pytz
 from urllib.parse import unquote
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests.utils import FrappeTestCase, patch
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import get_gov_client_multi_factor_header_value, get_reference_salt, update_latest_mfa_login
 
 
@@ -32,7 +32,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         if frappe.db.exists("Latest 2FA User Login", self.TEST_USER):
             frappe.delete_doc("Latest 2FA User Login", self.TEST_USER, ignore_permissions=True)
 
-    def test_update_latest_mfa_login_should_insert_latest_mfa_login_if_2fa_enabled_and_record_for_user_not_present(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_update_latest_mfa_login_should_insert_latest_mfa_login_if_2fa_enabled_and_record_for_user_not_present(self, mock_should_run_2fa):
         self.assertFalse(frappe.db.exists("Latest 2FA User Login", self.TEST_USER))     # Ensure no record exists before
 
         update_latest_mfa_login(self.TEST_USER)
@@ -44,7 +45,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         self.assertEqual(doc.method, "OTP App")
         self.assertIsNotNone(doc.latest_2fa_login_time)
 
-    def test_update_latest_mfa_login_should_update_existing_latest_mfa_login_if_record_for_user_already_exists(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_update_latest_mfa_login_should_update_existing_latest_mfa_login_if_record_for_user_already_exists(self, mock_should_run_2fa):
         frappe.get_doc({                                # Insert initial record manually
             "doctype": "Latest 2FA User Login", 
             "name": self.TEST_USER,
@@ -67,7 +69,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         update_latest_mfa_login("Guest")
         self.assertFalse(frappe.db.exists("Latest 2FA User Login", "Guest"))
 
-    def test_update_latest_mfa_login_should_do_nothing_if_2fa_not_enabled(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=False)
+    def test_update_latest_mfa_login_should_do_nothing_if_2fa_not_enabled(self, mock_should_run_2fa):
         frappe.db.set_value("System Settings", "System Settings", {
             "enable_two_factor_auth": 0     # Temporarily disable 2FA
         })
@@ -79,7 +82,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         header_value = get_gov_client_multi_factor_header_value(self.TEST_USER)
         self.assertEqual(header_value, "")
 
-    def test_get_gov_client_multi_factor_header_value_should_return_header_for_valid_2fa_login_record(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_return_header_for_valid_2fa_login_record(self, mock_should_run_2fa):
         update_latest_mfa_login(self.TEST_USER)
         header = get_gov_client_multi_factor_header_value(self.TEST_USER)
 
@@ -87,7 +91,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         self.assertIn("timestamp=", header)         # header should contain timestamp
         self.assertIn("unique-reference=", header)  # header should contain unique reference
 
-    def test_get_gov_client_multi_factor_header_value_should_have_type_as_TOTP_for_method_OTP_APP(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_type_as_TOTP_for_method_OTP_APP(self, mock_should_run_2fa):
         frappe.db.set_value("System Settings", "System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "OTP App"      # Method OTP App
@@ -98,7 +103,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         header_type_part = self.extract_part_of_header(header, "type")
         self.assertEqual(header_type_part, expected_type)
 
-    def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_Email(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_Email(self, mock_should_run_2fa):
         frappe.db.set_value("System Settings", "System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "Email"        # Method Email
@@ -109,7 +115,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         header_type_part = self.extract_part_of_header(header, "type")
         self.assertEqual(header_type_part, expected_type)
 
-    def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_SMS(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_SMS(self, mock_should_run_2fa):
         frappe.db.set_value("System Settings", "System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "SMS"          # Method SMS
@@ -120,7 +127,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         header_type_part = self.extract_part_of_header(header, "type")
         self.assertEqual(header_type_part, expected_type)
 
-    def test_get_gov_client_multi_factor_header_value_should_have_timestamp_in_utc_according_to_user_last_2fa_login(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_timestamp_in_utc_according_to_user_last_2fa_login(self, mock_should_run_2fa):
         update_latest_mfa_login(self.TEST_USER)
         doc = frappe.get_doc("Latest 2FA User Login", self.TEST_USER)
         timezone = pytz.timezone(frappe.utils.data.get_system_timezone())
@@ -135,7 +143,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         # Assert
         self.assertEqual(timestamp_header_part, utc_timestamp_str)
 
-    def test_get_gov_client_multi_factor_header_value_should_have_unique_reference_hash(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_unique_reference_hash(self, mock_should_run_2fa):
         salt = get_reference_salt()
         expected_method = "TOTP"
         expected_ref = f"{self.TEST_USER}|{expected_method}|{salt}"
@@ -149,7 +158,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
         # Assert
         self.assertEqual(unique_reference_header_part, expected_hash)
 
-    def test_get_gov_client_multi_factor_header_value_should_have_same_unique_reference_hash_for_same_user_across_all_logins(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_get_gov_client_multi_factor_header_value_should_have_same_unique_reference_hash_for_same_user_across_all_logins(self, mock_should_run_2fa):
         update_latest_mfa_login(self.TEST_USER)
         header_after_first_login = get_gov_client_multi_factor_header_value(self.TEST_USER)
         first_login_unique_reference_header_part = self.extract_part_of_header(header_after_first_login, "unique-reference")
