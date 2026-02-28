@@ -13,6 +13,6 @@ def save_box_filters(company, box_key: BoxKey, new_filter: Union[str, Dict[str, 
 
     doc = frappe.get_doc("Company MTD Setting", company)
     doc.update_filter_without_company_date_box_keys(box_key, new_filter)
-    doc.save(ignore_permissions=True)
+    doc.save()
     return_val = doc.box_settings_json[box_key]["filter"]
     return {"updated": True, "data": return_val}
