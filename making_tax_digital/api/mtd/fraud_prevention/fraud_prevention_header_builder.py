@@ -123,7 +123,6 @@ class FraudPreventionHeaderBuilder:
         # the true client port and forwarding it via this header.
         client_port_obtained_from_http_header = self.client_request_headers.get("X-Client-Port")
         remote_port_from_req_obj = self.remote_port
-        get_mtd_logger().info(f"Client port resolution: TEST LOG X-Real-IP: {self.client_request_headers.get('X-Real-IP')}")
         get_mtd_logger().info(f"Client port resolution: client_port_obtained_from_http_header: {client_port_obtained_from_http_header}")
         get_mtd_logger().info(f"Client port resolution: remote_port_from_req_obj: {remote_port_from_req_obj}")
         self.headers[self.GOV_CLIENT_PUBLIC_PORT] = client_port_obtained_from_http_header or remote_port_from_req_obj or ""

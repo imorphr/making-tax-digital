@@ -39,6 +39,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         frappe.get_doc({
             "doctype": "Company MTD Setting",
             "company": self.company,
+            "vat_scheme": "Annual Accounting",
             "mtd_connection": self.connection_id,
             "obligation_sync_frequency_in_days": 1,
             "obligation_sync_lookback_years": 2

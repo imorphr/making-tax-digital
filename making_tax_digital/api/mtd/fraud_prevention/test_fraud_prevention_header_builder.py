@@ -1,5 +1,5 @@
 import frappe
-from frappe.tests.utils import FrappeTestCase
+from frappe.tests.utils import FrappeTestCase, patch
 import uuid
 from urllib.parse import quote
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilder
@@ -48,7 +48,8 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.builder.set_multi_factor()
         self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_MULTI_FACTOR], "")
 
-    def test_set_multi_factor_sets_non_empty_value_if_2FA_enabled(self):
+    @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
+    def test_set_multi_factor_sets_non_empty_value_if_2FA_enabled(self, mock_should_run_2fa):
         frappe.db.set_value("System Settings", "System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "OTP App"
@@ -84,7 +85,17 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         iso_utc_pattern = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"  # ISO 8601 format: yyyy-MM-ddTHH:mm:ss.sssZ
         self.assertRegex(timestamp, iso_utc_pattern, msg=f"Timestamp '{timestamp}' does not match expected format yyyy-MM-ddTHH:mm:ss.sssZ")
 
-    def test_set_client_public_port_sets_empty_value_always(self):
+    def test_set_client_public_port_when_x_client_port_header_is_present_should_use_header_value(self):
+        self.builder.client_request_headers["X-Client-Port"] = "44321"
+        self.builder.set_client_public_port()
+        self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_PUBLIC_PORT], "44321")
+
+    def test_set_client_public_port_when_x_client_port_header_is_missing_should_fallback_to_remote_port(self):
+        self.builder.set_client_public_port()
+        self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_PUBLIC_PORT], "50111")
+
+    def test_set_client_public_port_when_both_header_and_remote_port_are_missing_should_set_empty_value(self):
+        self.builder.remote_port = None
         self.builder.set_client_public_port()
         self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_PUBLIC_PORT], "")
 
@@ -100,7 +111,7 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.builder.set_client_user_ids()
         self.assertEqual(
             self.builder.headers[self.builder.GOV_CLIENT_USER_IDS],
-            f"my-application={quote(self.user)}"
+            f"{self.builder.HMRC_REGISTERED_APP_NAME}={quote(self.user)}"
         )
 
     def test_set_client_window_size_sets_value(self):
@@ -124,7 +135,7 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
 
     def test_set_vendor_product_name_sets_value(self):
         self.builder.set_vendor_product_name()
-        self.assertEqual(self.builder.headers[self.builder.GOV_VENDOR_PRODUCT_NAME], quote(self.builder.COMPANY_NAME))
+        self.assertEqual(self.builder.headers[self.builder.GOV_VENDOR_PRODUCT_NAME], quote(self.builder.HMRC_REGISTERED_APP_NAME))
 
     def test_set_vendor_public_ip_sets_value(self):
         self.builder.set_vendor_public_ip()
