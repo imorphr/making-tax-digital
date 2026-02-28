@@ -28,7 +28,7 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
         """, (company_name, company_name, "GBP", "United Kingdom"))
 
         # Create Connected App if needed
-        connection_id = frappe.get_doc({
+        connection_doc = frappe.get_doc({
             "doctype": "Connected App",
             "provider_name": mtd_connection,
             "base_url": "https://test.uk",
@@ -41,7 +41,8 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
         frappe.get_doc({
             "doctype": "Company MTD Setting",
             "company": company_name,
-            "mtd_connection": connection_id
+            "vat_scheme": "Annual Accounting",
+            "mtd_connection": connection_doc.name
         }).insert(ignore_permissions=True)
 
     def test_should_sync_obligations_when_last_sync_is_none_should_return_true(self):
