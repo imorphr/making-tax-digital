@@ -58,3 +58,7 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 - Run a specific Python test module:
   - `docker exec -i <container_id_or_name> bash -lc 'cd /workspace/development/frappe-bench && bench --site <site_name> run-tests --app making_tax_digital --module <module_file_path>'`
 - Prefer running targeted modules while developing tests for faster feedback. At the end, run all tests for the app.
+
+## Commit Messages
+- Follow the Conventional Commits guideline when creating commit messages.
+- Reference: `https://www.conventionalcommits.org/`
