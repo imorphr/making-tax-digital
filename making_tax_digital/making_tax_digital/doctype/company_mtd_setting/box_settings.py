@@ -7,6 +7,9 @@ from enum import Enum
 from typing import List, TypedDict, Literal, Dict, Any, Optional, Union, cast
 
 import frappe
+from making_tax_digital.report_utils.vat.white_listed_vat_box_setting_report_filter_keys import (
+    get_allowed_box_setting_report_filter_keys,
+)
 
 # Box   Meaning                             Notes
 # 1     VAT due on sales (outputs)          Includes reverse charge
@@ -58,7 +61,6 @@ MANDATORY_BOXES = [
     BoxKeyEnum.TOTAL_VALUE_SALES_EX_VAT,
     BoxKeyEnum.TOTAL_VALUE_PURCHASES_EX_VAT
 ]
-
 
 class BoxMetadata(TypedDict):
     box: str
@@ -160,12 +162,13 @@ def init_box_settings() -> Dict[BoxKey, BoxSettings]:
     return settings
 
 
-def update_filter(
+def _update_filter(
     settings: Union[str, Dict[BoxKey, BoxSettings]],
     key: BoxKey,
     new_filter: Union[str, Dict[str, Any]],
     exclude_filter_keys: Optional[List[str]] = None
 ) -> Dict[BoxKey, BoxSettings]:
+    """Internal helper for box setting filter updates. Do not call from outside this module."""
     settings = ensure_settings_dict(settings)
     new_filter = ensure_filter_dict(new_filter)
     metadata = get_box_metadata()
@@ -178,6 +181,8 @@ def update_filter(
     cleaned_filter = {}
     for k, v in new_filter.items():
         if exclude_filter_keys and k in exclude_filter_keys:
+            continue
+        if k not in get_allowed_box_setting_report_filter_keys():
             continue
         if v is None:
             continue
@@ -196,15 +201,14 @@ def update_filter_without_company_date_box_keys(
     key: BoxKey,
     new_filter: Union[str, Dict[str, Any]]
 ) -> Dict[BoxKey, BoxSettings]:
-    """Update filter while excluding date-related keys: 'from_date' and 'to_date'."""
-    return update_filter(
+    """Update filter with only the supported saved business filter fields."""
+    return _update_filter(
         settings=settings,
         key=key,
         new_filter=new_filter,
         exclude_filter_keys=["from_date", "to_date",
-                             "box_key", "company", "show_line_items"]
+                             "box_key", "company", "show_line_items", "ignore_prepared_report"]
     )
-
 
 def render_settings_with_template(settings: Union[str, Dict[BoxKey, BoxSettings]], read_only=False) -> str:
     metadata = get_box_metadata()

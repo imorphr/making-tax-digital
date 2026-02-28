@@ -10,7 +10,7 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     BoxKeyEnum,
     get_box_metadata,
     init_box_settings,
-    update_filter,
+    _update_filter,
     update_filter_without_company_date_box_keys,
     get_box_setting,
     render_settings_with_template,
@@ -81,42 +81,41 @@ class TestBoxSettings(FrappeTestCase):
 
     def test_update_filter_when_valid_input_should_update_filter_after_cleaning(self):
         settings = init_box_settings()
-        updated = update_filter(
+        updated = _update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
             new_filter={
-                "account": "Test",
-                "empty_string": "",
-                "none_val": None,
-                "empty_list": [],
-                "non_empty_list": ["A"],
+                "account_type": "Tax",
+                "account": [],          # should not present in filter as value is empty list
+                "voucher_type": "",     # should not present in filter as value is empty string
+                "taxes_and_charges": None # should not present in filter as value is None
             },
         )
 
         cleaned_filter = updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"]
-        self.assertTrue("account" in cleaned_filter)
-        self.assertTrue("non_empty_list" in cleaned_filter)
-        self.assertTrue("empty_string" not in cleaned_filter)
-        self.assertTrue("none_val" not in cleaned_filter)
-        self.assertTrue("empty_list" not in cleaned_filter)
+        self.assertTrue("account_type" in cleaned_filter)
+        self.assertTrue("account" not in cleaned_filter)
+        self.assertTrue("voucher_type" not in cleaned_filter)
+        self.assertTrue("taxes_and_charges" not in cleaned_filter)
 
     def test_update_filter_when_exclude_keys_given_should_exclude_them(self):
         settings = init_box_settings()
-        updated = update_filter(
+        updated = _update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
-            new_filter={"a": 1, "b": 2, "c": 3},
-            exclude_filter_keys=["b"]
+            new_filter={"a": 1, "b": 2, "account": "Test", "account_type": "Tax"},
+            exclude_filter_keys=["b", "account"]
         )
         cleaned_filter = updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"]
-        self.assertTrue("a" in cleaned_filter)
-        self.assertTrue("b" not in cleaned_filter)
-        self.assertTrue("c" in cleaned_filter)
+        self.assertTrue("a" not in cleaned_filter)  # "a" is not in white listed keys, so should be removed
+        self.assertTrue("b" not in cleaned_filter)  # "b" is in exclude keys, as well as not white listed,so should be removed
+        self.assertTrue("account" not in cleaned_filter) # "account" is valid white listed key but is in exclude keys, so should be removed
+        self.assertTrue("account_type" in cleaned_filter) # "account_type" is white listed key as well as not in exclude keys, so should be kept
 
     def test_update_filter_when_invalid_key_should_raise_key_error(self):
         settings = init_box_settings()
         with self.assertRaises(KeyError):
-            update_filter(
+            _update_filter(
                 settings=settings,
                 key="invalidKey",  # type: ignore
                 new_filter={"a": 1}
@@ -125,7 +124,7 @@ class TestBoxSettings(FrappeTestCase):
     def test_update_filter_when_type_is_not_fetch_should_raise_value_error(self):
         settings = init_box_settings()
         with self.assertRaises(ValueError):
-            update_filter(
+            _update_filter(
                 settings=settings,
                 key=BoxKeyEnum.TOTAL_VAT_DUE,  # CALCULATE type
                 new_filter={"a": 1}
@@ -134,28 +133,28 @@ class TestBoxSettings(FrappeTestCase):
     def test_update_filter_when_settings_as_json_string_should_still_work(self):
         settings_dict = init_box_settings()
         json_str = json.dumps(settings_dict)
-        updated = update_filter(
+        updated = _update_filter(
             settings=json_str,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
-            new_filter={"x": "y"}
+            new_filter={"account": "Test VAT Account"}
         )
         self.assertEqual(
-            updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"], {"x": "y"})
+            updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"], {"account": "Test VAT Account"})
 
     def test_update_filter_when_filter_as_json_string_should_still_work(self):
         settings = init_box_settings()
-        updated = update_filter(
+        updated = _update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
             # Pay attention, new_filter is JSON string not dictionary
-            new_filter='{"x": "y"}'
+            new_filter='{"account_type": "Tax"}'
         )
         self.assertEqual(
-            updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"], {"x": "y"})
+            updated[BoxKeyEnum.VAT_DUE_SALES.value]["filter"], {"account_type": "Tax"})
 
     def test_update_filter_when_filter_is_none_should_make_filter_empty_dict(self):
         settings = init_box_settings()
-        updated = update_filter(
+        updated = _update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
             new_filter=None
@@ -164,7 +163,7 @@ class TestBoxSettings(FrappeTestCase):
 
     def test_update_filter_when_filter_is_empty_string_should_make_filter_empty_dict(self):
         settings = init_box_settings()
-        updated = update_filter(
+        updated = _update_filter(
             settings=settings,
             key=BoxKeyEnum.VAT_DUE_SALES.value,
             new_filter=""
@@ -177,7 +176,7 @@ class TestBoxSettings(FrappeTestCase):
         invalid_json_filter = '{"supplier": "ABC"'  # Missing closing brace
 
         with self.assertRaises(json.JSONDecodeError):
-            update_filter(settings, key, invalid_json_filter)
+            _update_filter(settings, key, invalid_json_filter)
 
     def test_update_filter_without_company_date_box_keys_should_call_update_filter_with_excluded_keys_in_call_argument(self):
         settings = init_box_settings()
@@ -185,7 +184,7 @@ class TestBoxSettings(FrappeTestCase):
         new_filter = {"company": "X", "box_key": "Y",
                       "from_date": "2025-01-01"}
 
-        with patch("making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings.update_filter") as mock_update_filter:
+        with patch("making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings._update_filter") as mock_update_filter:
             update_filter_without_company_date_box_keys(
                 settings, key, new_filter)
 
@@ -194,8 +193,39 @@ class TestBoxSettings(FrappeTestCase):
                 key=key,
                 new_filter=new_filter,
                 exclude_filter_keys=["from_date",
-                                     "to_date", "box_key", "company", "show_line_items"]
+                                     "to_date", "box_key", "company", "show_line_items", "ignore_prepared_report"]
             )
+
+    def test_update_filter_without_company_date_box_keys_when_unexpected_keys_are_present_should_save_only_allowed_fields(self):
+        settings = init_box_settings()
+        key = BoxKeyEnum.VAT_DUE_SALES.value
+
+        updated = update_filter_without_company_date_box_keys(
+            settings=settings,
+            key=key,
+            new_filter={
+                "company": "Test Company",
+                "from_date": "2025-01-01",
+                "to_date": "2025-01-31",
+                "account": ["Debtors - TC"],
+                "account_type": "Tax",
+                "voucher_type": "Sales Invoice",
+                "tax_category": "Standard",
+                "show_line_items": 1,
+                "ignore_prepared_report": 1,
+                "unexpected_key": "should not be saved",
+            }
+        )
+
+        self.assertEqual(
+            updated[key]["filter"],
+            {
+                "account": ["Debtors - TC"],
+                "account_type": "Tax",
+                "voucher_type": "Sales Invoice",
+                "tax_category": "Standard",
+            }
+        )
 
     @patch("making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings.frappe.render_template")
     def test_render_settings_with_template_should_call_frappe_render_template_with_context(self, mock_render):
