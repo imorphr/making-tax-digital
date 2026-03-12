@@ -10,13 +10,16 @@ from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_setti
     BoxKeyEnum,
     init_box_settings,
 )
+from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.api import (
+    save_box_filters,
+)
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.company_mtd_setting import (
     CompanyMTDSetting,
 )
 
 
 class TestCompanyMTDSetting(FrappeTestCase):
-    def create_company_and_connection(self):
+    def create_company_and_mtd_connection(self):
         unique_id = str(uuid.uuid4())
         company = f"Test Company MTD Setting {unique_id}"
         connection_name = f"Test MTD Connection {unique_id}"
@@ -37,25 +40,29 @@ class TestCompanyMTDSetting(FrappeTestCase):
 
         return company, connection_doc.name
 
-    def test_before_validate_when_doc_is_new_and_box_settings_are_empty_should_populate_default_box_settings(self):
-        doc = frappe.new_doc("Company MTD Setting")
-        doc.company = "_Test Company"
-        doc.mtd_connection = "_Test Connection"
-        doc.vat_scheme = "Annual Accounting"
-        doc.box_settings_json = None
+    def test_when_new_doc_is_saved_and_box_settings_are_empty_then_default_box_settings_are_populated(self):
+        company, connection_name = self.create_company_and_mtd_connection()
 
-        doc.before_validate()
+        doc = frappe.get_doc({
+            "doctype": "Company MTD Setting",
+            "company": company,
+            "mtd_connection": connection_name,
+            "vat_scheme": "Annual Accounting",
+            "box_settings_json": None
+        })
 
-        self.assertEqual(doc.box_settings_json, init_box_settings())
+        doc.insert(ignore_permissions=True)
 
-    def test_before_validate_when_box_settings_already_exist_should_not_overwrite_them(self):
-        company, connection_name = self.create_company_and_connection()
+        saved_doc = frappe.get_doc("Company MTD Setting", company)
+        self.assertEqual(frappe.parse_json(saved_doc.box_settings_json), init_box_settings())
+
+    def test_when_existing_doc_is_saved_and_box_settings_already_exist_then_they_are_not_overwritten(self):
+        company, connection_name = self.create_company_and_mtd_connection()
         existing_settings = init_box_settings()
         existing_settings[BoxKeyEnum.VAT_DUE_SALES.value]["filter"] = {
             "account_type": "Tax"
         }
 
-        # Persist the document first so we exercise before_validate on an existing record.
         frappe.get_doc({
             "doctype": "Company MTD Setting",
             "company": company,
@@ -64,16 +71,16 @@ class TestCompanyMTDSetting(FrappeTestCase):
             "box_settings_json": existing_settings
         }).insert(ignore_permissions=True)
 
-        # Reload from DB so the document is no longer treated as newly created.
         doc = frappe.get_doc("Company MTD Setting", company)
+        doc.vat_scheme = "Retail"
 
-        doc.before_validate()
+        doc.save(ignore_permissions=True)
 
         self.assertEqual(frappe.parse_json(doc.box_settings_json), existing_settings)
 
-    def test_validate_when_mtd_connection_is_used_by_another_company_should_raise_validation_error(self):
-        company_1, connection_name = self.create_company_and_connection()
-        company_2, _ = self.create_company_and_connection()
+    def test_when_saving_with_mtd_connection_used_by_another_company_then_validation_error_is_raised(self):
+        company_1, connection_name = self.create_company_and_mtd_connection()
+        company_2, _ = self.create_company_and_mtd_connection()
 
         frappe.get_doc({
             "doctype": "Company MTD Setting",
@@ -96,8 +103,8 @@ class TestCompanyMTDSetting(FrappeTestCase):
 
         self.assertIn(f"The MTD Connection '{connection_name}' is already assigned to another company. Each MTD Connection must be unique per company.", str(context.exception))
 
-    def test_validate_when_box_settings_are_missing_required_keys_should_raise_validation_error(self):
-        company, connection_name = self.create_company_and_connection()
+    def test_when_saving_with_box_settings_missing_required_keys_then_validation_error_is_raised(self):
+        company, connection_name = self.create_company_and_mtd_connection()
         invalid_settings = init_box_settings()
         invalid_settings.pop(BoxKeyEnum.VAT_DUE_SALES.value)
 
@@ -114,8 +121,8 @@ class TestCompanyMTDSetting(FrappeTestCase):
 
         self.assertIn("Missing box settings for keys: vatDueSales", str(context.exception))
 
-    def test_before_save_when_document_is_saved_should_sync_box_settings_html_from_json(self):
-        company, connection_name = self.create_company_and_connection()
+    def test_when_document_is_saved_then_box_settings_html_is_synced_from_json(self):
+        company, connection_name = self.create_company_and_mtd_connection()
         settings = init_box_settings()
         settings[BoxKeyEnum.VAT_DUE_SALES.value]["filter"] = {
             "account_type": "Tax"
@@ -135,7 +142,7 @@ class TestCompanyMTDSetting(FrappeTestCase):
         self.assertIn("Account Type", saved_doc.box_settings_html)
         self.assertIn("Tax", saved_doc.box_settings_html)
 
-    def test_ensure_unique_mtd_connection_when_connection_is_blank_should_not_query_database(self):
+    def test_when_mtd_connection_is_blank_then_database_is_not_queried_for_uniqueness(self):
         doc = frappe.new_doc("Company MTD Setting")
         doc.mtd_connection = None
 
@@ -144,8 +151,8 @@ class TestCompanyMTDSetting(FrappeTestCase):
 
         mock_exists.assert_not_called()
 
-    def test_get_box_filter_settings_when_company_is_valid_should_validate_and_return_box_settings(self):
-        company, connection_name = self.create_company_and_connection()
+    def test_when_fetching_box_filter_settings_for_valid_company_then_saved_box_settings_are_returned(self):
+        company, connection_name = self.create_company_and_mtd_connection()
         expected_settings = init_box_settings()
         expected_settings[BoxKeyEnum.VAT_DUE_SALES.value]["filter"] = {"account_type": "Tax"}
         expected_settings[BoxKeyEnum.VAT_RECLAIMED_CURR_PERIOD.value]["filter"] = {"account_type": "Tax"}
@@ -164,39 +171,45 @@ class TestCompanyMTDSetting(FrappeTestCase):
 
         self.assertEqual(result, expected_settings)
 
-    def test_get_box_filter_settings_when_company_is_missing_should_raise_validation_error(self):
+    def test_when_fetching_box_filter_settings_without_company_then_validation_error_is_raised(self):
         with self.assertRaises(frappe.ValidationError) as context:
             CompanyMTDSetting.get_box_filter_settings("")
         
         self.assertIn("Company must be specified to get box settings.", str(context.exception))
 
-    def test_get_box_filter_settings_when_doc_is_not_found_should_raise_does_not_exist_error(self):
+    def test_when_fetching_box_filter_settings_for_missing_company_then_does_not_exist_error_is_raised(self):
         with self.assertRaises(frappe.DoesNotExistError) as context:
             CompanyMTDSetting.get_box_filter_settings("_Missing Company Settings_")
 
         self.assertIn("Company MTD Setting _Missing Company Settings_ not found", str(context.exception))
 
-    def test_update_filter_without_company_date_box_keys_when_called_should_update_box_settings_json(self):
-        doc = frappe.new_doc("Company MTD Setting")
-        original_settings = init_box_settings()
-        doc.box_settings_json = original_settings
+    def test_when_saving_box_filters_then_runtime_and_unknown_keys_are_not_saved(self):
+        company, connection_name = self.create_company_and_mtd_connection()
+        frappe.get_doc({
+            "doctype": "Company MTD Setting",
+            "company": company,
+            "vat_scheme": "Annual Accounting",
+            "mtd_connection": connection_name,
+            "box_settings_json": init_box_settings()
+        }).insert(ignore_permissions=True)
 
-        # Include runtime-only and unexpected keys to verify they are not persisted.
-        doc.update_filter_without_company_date_box_keys(
+        save_box_filters(
+            company,
             BoxKeyEnum.VAT_DUE_SALES.value,
             {
                 "account_type": "Tax",
-                "company": "_Test Company",
-                "from_date": "2025-01-01",
-                "to_date": "2025-01-31",
-                "unexpected_key": "should not be saved"
+                "company": company,             # Company filter will not be saved as company is always known at the point of using filter
+                "from_date": "2025-01-01",      # from_date filter will not be saved as date will be taken according to tax period
+                "to_date": "2025-01-31",        # to_date filter will not be saved as date will be taken according to tax period
+                "unexpected_key": "should not be saved"  #Unknown filter keys which are not whitelisted, will not be saved
             }
         )
 
-        # Only whitelisted filter keys should remain in saved settings.
+        saved_doc = frappe.get_doc("Company MTD Setting", company)
+        saved_settings = frappe.parse_json(saved_doc.box_settings_json)
         self.assertEqual(
-            doc.box_settings_json[BoxKeyEnum.VAT_DUE_SALES.value]["filter"],
-            {"account_type": "Tax"}
+            saved_settings[BoxKeyEnum.VAT_DUE_SALES.value]["filter"],
+            {"account_type": "Tax"} # Filter after removing company, date and unknown keys
         )
 
     def test_sync_box_settings_html_from_json_when_box_settings_exist_should_render_html(self):
