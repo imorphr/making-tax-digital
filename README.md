@@ -86,11 +86,11 @@ Replace `<site with localhost url exclude https>` with the existing localhost po
 and replace `<ngrok public url exclude https>` with the public URL shown by ngrok.
 
 ```sql
-UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, '<site with localhost url exclude https>', '<ngrok public url exclude https>') WHERE name = '<name/id of MTD connected app record>';
+UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, '<site with localhost http url>', '<ngrok public https url>') WHERE name = '<name/id of MTD connected app record>';
 ```
 Example:
 ```sql
-UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, 'mymtdvat.localhost:8000', 'db8435fdf056.ngrok-free.app') WHERE name = 'cu6kqaul37';
+UPDATE `tabConnected App`SET redirect_uri = REPLACE(redirect_uri, 'http://mymtdvat.localhost:8000', 'https://db8435fdf056.ngrok-free.app') WHERE name = 'cu6kqaul37';
 ```
 
 After this, refresh the MTD Connected App page and confirm that the Redirect URI reflects the ngrok URL.
