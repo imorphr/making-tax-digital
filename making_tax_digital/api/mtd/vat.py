@@ -74,10 +74,10 @@ class HMRCVATClient:
     def __init__(self, company_name, run_in_hmrc_sandbox=False):
         self.company = self.get_company(company_name)
         if not self.company:
-            raise ValueError(f"Company not found: {company_name}")
+            frappe.throw(f"Company not found: {company_name}")
         
         if not self.company.tax_id:
-            raise ValueError(f"Company {company_name} does not have a valid tax ID (VRN). Please set it in the Company document.")
+            frappe.throw(f"Company {company_name} does not have a valid tax ID (VRN). Please set it in the Company document.")
         
         self.company_name = company_name
         self.vrn = self.company.tax_id
