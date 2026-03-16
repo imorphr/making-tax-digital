@@ -2,6 +2,7 @@ from datetime import date
 
 import frappe
 from frappe.tests.utils import FrappeTestCase, patch
+from frappe import ValidationError
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import get_obligation_sync_settings
@@ -84,16 +85,16 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
         for name in company_names:
             self.assertIn(name, called_args)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations_for_company")
-    def test_sync_obligations_for_all_companies_when_no_company_mtd_settings_should_not_call_sync(self, mock_sync_fn):
+    def test_sync_obligations_for_all_companies_when_no_company_mtd_settings_then_throw_error(self):
         # Ensure no Company MTD Setting records exist
         frappe.db.delete("Company MTD Setting")
         frappe.db.delete("Connected App")
 
-        sync_obligations_for_all_companies()
+        with self.assertRaises(ValidationError) as context:
+            sync_obligations_for_all_companies()
 
-        # Ensure the sync function was NOT called
-        mock_sync_fn.assert_not_called()
+        self.assertIn("Could not find MTD settings for any company.", str(context.exception))
+        self.assertIn("Company MTD Setting", str(context.exception))
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations_for_company")
     def test_sync_obligations_for_all_companies_when_called_successfully_should_update_last_obligation_sync_timestamp(self, mock_sync_fn):
@@ -111,3 +112,21 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
 
         self.assertIsNotNone(updated_setting["obligation_last_sync"])
         self.assertGreaterEqual(get_datetime(updated_setting["obligation_last_sync"]), before_sync)
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.sync_obligations_for_company")
+    def test_sync_obligations_for_all_companies_when_some_companies_missing_mtd_settings_then_return_those_companies_in_response(self, mock_sync_fn):
+        configured_company = "Company EE 1a984c96"
+        missing_company = "Company FF 1a984c96"
+        self.create_company_and_setting(configured_company, f"Conn {configured_company}")
+
+        frappe.db.sql("""
+            INSERT INTO `tabCompany` (name, company_name, default_currency, country, creation, modified)
+            VALUES (%s, %s, %s, %s, NOW(), NOW())
+        """, (missing_company, missing_company, "GBP", "United Kingdom"))
+
+        result = sync_obligations_for_all_companies()
+
+        self.assertEqual(result["message"], "Sync completed successfully.")
+        self.assertIn("company_without_mtd_setting", result)
+        self.assertIn(missing_company, result["company_without_mtd_setting"])
+        self.assertNotIn(configured_company, result["company_without_mtd_setting"])

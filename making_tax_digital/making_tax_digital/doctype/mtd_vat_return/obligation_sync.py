@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import now_datetime, get_datetime
+from frappe.utils import now_datetime, get_datetime, get_url
 
 from making_tax_digital.api.mtd.utils import to_bool
 from making_tax_digital.api.mtd.vat import HMRCVATClient
@@ -40,7 +40,17 @@ def sync_obligations():
 def sync_obligations_for_all_companies():
     obligation_sync_settings = get_obligation_sync_settings()
     sync_range = get_date_range_for_obligation_sync(obligation_sync_settings)
+    company_names = frappe.get_all("Company", pluck="name")
     company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company", "mtd_connection"])
+    companies_with_mtd_setting = {setting.company for setting in company_mtd_settings}
+    companies_without_mtd_setting = [company for company in company_names if company not in companies_with_mtd_setting]
+
+    if len(company_mtd_settings) == 0:
+        frappe.throw(
+            "Could not find MTD settings for any company. "
+            f"Go to <a href='{get_url('/app/company-mtd-setting')}' target='_blank'>Company MTD Setting</a> to configure."
+        )
+
     sync_result = {
         "updated": [],
         "unupdated": [],
@@ -74,7 +84,8 @@ def sync_obligations_for_all_companies():
     return {
         "message": "Sync completed successfully.",
         "updated": sync_result["updated"],
-        "unupdated": sync_result["unupdated"]
+        "unupdated": sync_result["unupdated"],
+        "company_without_mtd_setting": companies_without_mtd_setting or [],
     }
 
 #TODO: Question: If at our end status is "Fulfilled" and in hmrc sync we get status as "Open" then?
