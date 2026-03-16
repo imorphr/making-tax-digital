@@ -65,7 +65,7 @@ async function sync_hmrc_obligations(listview) {
 }
 
 function show_sync_summary_dialog(summary) {
-    const { updated, unupdated } = summary;
+    const { updated, unupdated, company_without_mtd_setting } = summary;
     let messages = [];
 
     if (updated.length) {
@@ -76,6 +76,11 @@ function show_sync_summary_dialog(summary) {
     if (unupdated.length) {
         const message_prefix = `HMRC obligation data was synced, but no changes were found for the ${unupdated.length > 1 ? "companies" : "company"}`;
         messages.push(`${__(message_prefix)}: <strong>${frappe.utils.escape_html(unupdated.join(", "))}</strong>.`);
+    }
+
+    if (company_without_mtd_setting.length) {
+        const message_prefix = `<b>Note</b>: MTD settings were not found for the ${company_without_mtd_setting.length > 1 ? "companies" : "company"}`;
+        messages.push(`${__(message_prefix)}: <strong>${frappe.utils.escape_html(company_without_mtd_setting.join(", "))}</strong>.`);
     }
 
     frappe.msgprint({
