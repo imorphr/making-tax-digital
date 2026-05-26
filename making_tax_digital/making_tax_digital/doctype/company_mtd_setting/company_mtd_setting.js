@@ -61,7 +61,7 @@ function add_test_custom_action(frm) {
         return;
     }
 
-    frm.add_custom_button("Open MTD Test Console", () => {
+    frm.add_custom_button(__("Open MTD Test Console"), () => {
         const company = encodeURIComponent(frm.doc.company);
         window.location.href = `/mtd_test_api?company=${company}`;
     });

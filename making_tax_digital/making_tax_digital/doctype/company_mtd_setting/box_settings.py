@@ -221,7 +221,9 @@ def render_settings_with_template(settings: Union[str, Dict[BoxKey, BoxSettings]
         if key in settings and 'filter' in settings[key]:
             merged_settings[key]['filter'] = settings[key]['filter']
 
-    return frappe.render_template("making_tax_digital/templates/includes/box_settings_table.html", {
+    
+    # Template path is not taken from user input or template is not user-controlled.
+    return frappe.render_template("making_tax_digital/templates/includes/box_settings_table.html", { # nosemgrep
         "settings": merged_settings,
         "read_only": read_only
     })

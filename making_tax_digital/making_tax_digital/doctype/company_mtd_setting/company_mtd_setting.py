@@ -3,6 +3,7 @@
 
 from typing import Any, Dict, Union
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from making_tax_digital.making_tax_digital.doctype.company_mtd_setting.box_settings import (
     BoxKey,
@@ -38,7 +39,7 @@ class CompanyMTDSetting(Document):
         If no settings exist, returns an empty dictionary.
         """
         if not company:
-            frappe.throw("Company must be specified to get box settings.")
+            frappe.throw(_("Company must be specified to get box settings."))
 
         doc = frappe.get_doc("Company MTD Setting", company)
         if not doc:

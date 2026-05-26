@@ -23,7 +23,7 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
             user.insert(ignore_permissions=True)
 
         # Enable global 2FA + set method
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "OTP App"
         })
@@ -71,7 +71,7 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
 
     @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=False)
     def test_update_latest_mfa_login_should_do_nothing_if_2fa_not_enabled(self, mock_should_run_2fa):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 0     # Temporarily disable 2FA
         })
         
@@ -93,7 +93,7 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
 
     @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
     def test_get_gov_client_multi_factor_header_value_should_have_type_as_TOTP_for_method_OTP_APP(self, mock_should_run_2fa):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "OTP App"      # Method OTP App
         })
@@ -105,7 +105,7 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
 
     @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
     def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_Email(self, mock_should_run_2fa):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "Email"        # Method Email
         })
@@ -117,7 +117,7 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
 
     @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
     def test_get_gov_client_multi_factor_header_value_should_have_type_as_AUTH_CODE_for_method_SMS(self, mock_should_run_2fa):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "SMS"          # Method SMS
         })
