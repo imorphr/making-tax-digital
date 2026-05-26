@@ -316,7 +316,7 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
     if not amount_calculation_direction:
         frappe.throw(_("Amount Calculation Direction is required."))
 
-    query = f"""
+    query = """
         SELECT
             gle.name as gl_entry,
             gle.posting_date as posting_date,
@@ -364,7 +364,7 @@ def get_gl_entries_and_child_invoice_items_with_tax_using_tax_template_rate(filt
 
 
         WHERE 
-            gle.company=%(company)s  AND gle.is_cancelled = 0 {get_conditions(filters)}
+            gle.company=%(company)s  AND gle.is_cancelled = 0 """ + get_conditions(filters) + """
 
         ORDER BY
             account,
@@ -410,9 +410,9 @@ def get_conditions(filters):
     if filters.get("to_date"):
         conditions.append("gle.posting_date <= %(to_date)s")
 
-    conditionStr = "and {}".format(
-        " and ".join(conditions)) if conditions else ""
-    return conditionStr
+    if conditions:
+        return " and " + " and ".join(conditions)
+    return ""
 
 
 def process_rows(data, amount_calculation_direction: AmountCalculationDirection):

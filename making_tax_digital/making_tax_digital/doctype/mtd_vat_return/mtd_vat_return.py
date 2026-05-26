@@ -167,7 +167,7 @@ class MTDVATReturn(Document):
                 _(f"Return can not be generated once the document is in {self.status} state."))
         if not self.start or not self.end:
             frappe.throw(
-                "Start and End dates must be present to prepare the return.")
+                _("Start and End dates must be present to prepare the return."))
 
         boxes = get_box_keys_of_type_fetch()
         box_settings = CompanyMTDSetting.get_box_filter_settings(self.company)

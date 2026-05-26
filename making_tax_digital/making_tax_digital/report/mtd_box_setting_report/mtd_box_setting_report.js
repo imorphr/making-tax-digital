@@ -107,12 +107,13 @@ function save_box_filter_setting(report) {
                 });
                 frappe.db.get_value("Company MTD Setting", { company: company }, "name").then(res => {
                     if (res && res.message && res.message.name) {
-                        frappe.set_route("Form", "Company MTD Setting", res.message.name).then(() => {
-                            // Ensure the form reloads with the latest data
-                            if (cur_frm && cur_frm.reload_doc) {
-                                cur_frm.reload_doc();
-                            }
-                        });
+                        frappe.set_route("Form", "Company MTD Setting", res.message.name);
+                        // frappe.set_route("Form", "Company MTD Setting", res.message.name).then(() => {
+                        //     // Ensure the form reloads with the latest data
+                        //     if (cur_frm && cur_frm.reload_doc) {
+                        //         cur_frm.reload_doc();
+                        //     }
+                        // });
                     } else {
                         frappe.throw({
                             message: __('Could not find Company MTD Setting for company.')

@@ -73,7 +73,7 @@ def sync_obligations_for_all_companies():
 
     if len(sync_result["failed"]) > 0:
         if len(sync_result["updated"]) > 0:
-            frappe.db.commit()  # Commit records for successful fetched companies, if we do not commit frappe.throw will rollback records
+            frappe.db.commit()  # nosemgrep REASON FOR MANUAL COMMIT:Commit records for successful fetched companies, if we do not commit frappe.throw will rollback records
         frappe.throw(
             f"Sync failed for the {'companies' if len(sync_result['failed']) > 1 else 'company'}: {', '.join(sync_result['failed'])}"
         )

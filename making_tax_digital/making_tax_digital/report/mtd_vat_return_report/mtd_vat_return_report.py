@@ -43,7 +43,7 @@ def get_data(filters):
     # The ORDER BY clause below must follow this exact hierarchy so that
     # parent and child rows appear together and the DataTable tree behaves correctly.
 
-    query = f"""
+    query = """
         SELECT
             box_key,
             box_number,
@@ -75,7 +75,7 @@ def get_data(filters):
             tax_amount
         FROM `tabMTD VAT Return Entry`
         WHERE 
-            docstatus = 1 and mtd_vat_return = %(mtd_vat_return)s {get_conditions(filters)} 
+            docstatus = 1 and mtd_vat_return = %(mtd_vat_return)s """ + get_conditions(filters) + """
         ORDER BY
             box_number,
             account,
@@ -93,9 +93,9 @@ def get_conditions(filters):
     if filters.get("box_number") and filters.get("box_number") != "All":
         conditions.append("box_number = %(box_number)s")
 
-    conditionStr = "and {}".format(
-        " and ".join(conditions)) if conditions else ""
-    return conditionStr
+    if conditions:
+        return " and " + " and ".join(conditions)
+    return ""
 
 
 def get_summary(filters):

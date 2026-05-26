@@ -1,14 +1,15 @@
 import frappe
+from frappe import _
 
 #TODO: Not adding try catch to any method after testing will add it
 #TODO: Test that guest should not be allowed to access these apis
 @frappe.whitelist()
-def initiate_mtd_oauth_flow(company_name, success_uri):
+def initiate_mtd_oauth_flow(company_name: str, success_uri: str):
     if not company_name:
-        frappe.throw("Company name is required.")
+        frappe.throw(_("Company name is required."))
 
     if not success_uri:
-        frappe.throw("Success URI is required.")
+        frappe.throw(_("Success URI is required."))
 
     connected_app = get_mtd_connected_app(company_name)
     authorization_url = connected_app.initiate_web_application_flow(
@@ -20,7 +21,7 @@ def initiate_mtd_oauth_flow(company_name, success_uri):
     return {"authorization_url": authorization_url}
 
 @frappe.whitelist()
-def has_alive_mtd_auth_token(company_name):
+def has_alive_mtd_auth_token(company_name: str):
     auth_token = get_mtd_app_auth_token(company_name)
     is_alive = True if auth_token else False
     return {"has_token": bool(is_alive)}

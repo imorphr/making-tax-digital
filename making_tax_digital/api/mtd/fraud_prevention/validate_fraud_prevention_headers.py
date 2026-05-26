@@ -4,7 +4,7 @@ import requests
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilderFactory
 
 @frappe.whitelist()
-def validate_fraud_prevention_headers(app_auth_token):
+def validate_fraud_prevention_headers(app_auth_token: str):
     # Get url from test HMRC config, because this is a test endpoint
     url = f"{HMRCConfigFactory().get_test_config().get_base_api_uri()}/test/fraud-prevention-headers/validate"
     headers = {

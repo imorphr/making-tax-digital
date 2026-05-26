@@ -3,7 +3,7 @@
 
 import json
 import uuid
-from datetime import datetime, timezone
+import datetime
 from urllib.parse import quote
 import frappe
 from making_tax_digital.api.mtd.fraud_prevention.ip_chain_analyzer import IPChainAnalyzer
@@ -108,7 +108,7 @@ class FraudPreventionHeaderBuilder:
         self.set_client_public_ip()
         client_public_ip = self.headers.get(self.GOV_CLIENT_PUBLIC_IP)
         if client_public_ip:
-            now_utc = datetime.now(timezone.utc)
+            now_utc = datetime.datetime.now(datetime.timezone.utc)
             iso_utc_time = now_utc.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + 'Z'  # UTC timestamp in the format yyyy-MM-ddThh:mm:ss.sssZ
             self.headers[self.GOV_CLIENT_PUBLIC_IP_TIMESTAMP] = iso_utc_time
         else:

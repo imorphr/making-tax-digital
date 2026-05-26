@@ -42,7 +42,7 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
         self.assertEqual(self.builder.headers[self.builder.GOV_CLIENT_DEVICE_ID], self.device_id)
 
     def test_set_multi_factor_sets_empty_string_if_no_2FA(self):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 0
         })
         self.builder.set_multi_factor()
@@ -50,7 +50,7 @@ class TestFraudPreventionHeaderBuilder(FrappeTestCase):
 
     @patch("making_tax_digital.api.mtd.fraud_prevention.mfa_login.should_run_2fa", return_value=True)
     def test_set_multi_factor_sets_non_empty_value_if_2FA_enabled(self, mock_should_run_2fa):
-        frappe.db.set_value("System Settings", "System Settings", {
+        frappe.db.set_single_value("System Settings", {
             "enable_two_factor_auth": 1,
             "two_factor_method": "OTP App"
         })

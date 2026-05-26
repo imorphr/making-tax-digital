@@ -1,6 +1,7 @@
 import json
 from typing import Any, Dict
 import frappe
+from frappe import _
 
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse, VATReturnSubmissionReceipt
 from making_tax_digital.api.mtd.http_client import HTTPClient
@@ -9,49 +10,51 @@ from making_tax_digital.hmrc_config import HMRCConfigFactory
 
 # Whitelisted wrappers
 @frappe.whitelist()
-def say_hello_to_hmrc(company_name, run_in_hmrc_sandbox=False):
+def say_hello_to_hmrc(company_name: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).say_hello()
 
 @frappe.whitelist()
-def lookup_number(company_name, target_vat_number=None, requester_vat_numer=None, run_in_hmrc_sandbox=False):
+def lookup_number(company_name: str, target_vat_number: str | None = None, requester_vat_numer: str | None = None, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).lookup(target_vat_number, requester_vat_numer)
 
 # from_date and to_date should be in the format of yyyy-MM-DD
 @frappe.whitelist()
-def fetch_obligations(company_name, from_date=None, to_date=None, status=None, run_in_hmrc_sandbox=False) -> HMRCObligationResponse:
+def fetch_obligations(company_name: str, from_date: str | None = None, to_date: str | None = None, status: str | None = None, run_in_hmrc_sandbox: bool = False) -> HMRCObligationResponse:
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_obligations(from_date, to_date, status)
 
 @frappe.whitelist()
-def submit_return(company_name, return_data, run_in_hmrc_sandbox=False):
+def submit_return(company_name: str, return_data: Dict[str, Any], run_in_hmrc_sandbox: bool = False):
     # data = frappe.local.form_dict
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).submit_tax_return(return_data)
 
 @frappe.whitelist()
-def fetch_return(company_name, period_key, run_in_hmrc_sandbox=False):
+def fetch_return(company_name: str, period_key: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_tax_return(period_key)
 
+# from_date and to_date should be in the format of yyyy-MM-DD
 @frappe.whitelist()
-def fetch_liabilities(company_name, from_date, to_date, run_in_hmrc_sandbox=False):
+def fetch_liabilities(company_name: str, from_date: str, to_date: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_liabilities(from_date, to_date)
 
+# from_date and to_date should be in the format of yyyy-MM-DD
 @frappe.whitelist()
-def fetch_payments(company_name, from_date, to_date, run_in_hmrc_sandbox=False):
+def fetch_payments(company_name: str, from_date: str, to_date: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_payments(from_date, to_date)
 
 @frappe.whitelist()
-def fetch_penalties(company_name, run_in_hmrc_sandbox=False):
+def fetch_penalties(company_name: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_penalties()
 
 @frappe.whitelist()
-def fetch_penalty_financial_details(company_name, penalty_charge_reference, run_in_hmrc_sandbox=False):
+def fetch_penalty_financial_details(company_name: str, penalty_charge_reference: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_penalty_financial_details(penalty_charge_reference)
 
 @frappe.whitelist()
-def fetch_customer_information(company_name, run_in_hmrc_sandbox=False):
+def fetch_customer_information(company_name: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).fetch_customer_information()
 
 @frappe.whitelist()
-def get_fraud_prevention_header_feedback(company_name, run_in_hmrc_sandbox=False):
+def get_fraud_prevention_header_feedback(company_name: str, run_in_hmrc_sandbox: bool = False):
     return HMRCVATClient(company_name, run_in_hmrc_sandbox).get_fraud_prevention_header_feedback()
 
 #TODO: date arguments are taken as string ideally they should be taken as date objects but 
@@ -74,7 +77,7 @@ class HMRCVATClient:
     def __init__(self, company_name, run_in_hmrc_sandbox=False):
         self.company = self.get_company(company_name)
         if not self.company:
-            frappe.throw(f"Company not found: {company_name}")
+            frappe.throw(_("Company not found: {0}").format(company_name))
         
         if not self.company.tax_id:
             frappe.throw(f"Company {company_name} does not have a valid tax ID (VRN). Please set it in the Company document.")
@@ -102,15 +105,15 @@ class HMRCVATClient:
 
     def get_company(self, company_name):
         if not company_name:
-            frappe.throw("Company name is required.")
+            frappe.throw(_("Company name is required."))
         company = frappe.get_doc("Company", company_name)
         if not company:
-            frappe.throw(f"Company not found: {company_name}")
+            frappe.throw(_("Company not found: {0}").format(company_name))
         return company
     
     def ensure_running_in_hmrc_sandbox(self):
         if not self.run_in_hmrc_sandbox:
-            frappe.throw("This operation is only allowed in HMRC sandbox environment. Please set run_in_hmrc_sandbox to True.")
+            frappe.throw(_("This operation is only allowed in HMRC sandbox environment. Please set run_in_hmrc_sandbox to True."))
 
     def say_hello(self):
         self.ensure_running_in_hmrc_sandbox()
