@@ -45,13 +45,3 @@ Use this guide when changing behavior, adding features, or generating specs.
    - Submit finalised payload.
    - Persist receipt metadata.
 6. Later sync can move records to `Fulfilled` based on HMRC status.
-
-## Cross-Spec Navigation
-- Auth and token lifecycle: `specs/hmrc-auth.md`
-- Fraud headers and network metadata: `specs/fraud-prevention-headers.md`
-- Company box filter configuration: `specs/company-box-filter-settings.md`
-- Obligation synchronization: `specs/obligation-sync.md`
-- Return preparation and box logic: `specs/vat-return-preparation.md`
-- Submission and receipt persistence: `specs/vat-return-submission.md`
-- Test policy: `specs/test-policy.md`
-- Known functional/test gaps: `specs/known-gaps.md`
