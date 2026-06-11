@@ -5,7 +5,7 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 
 ## Session Start Rule
 - At the beginning of every new session, review specs under `specs/` before implementing changes.
-- Use `specs/overview.md` first, then open topic-specific spec files.
+- Use `specs/index.md` to find the right spec, then read `specs/01-overview.md` first, followed by topic-specific spec files in sequence order.
 
 ## Technology
 - This app uses Frappe framework and it is dependent on ERPNext app
