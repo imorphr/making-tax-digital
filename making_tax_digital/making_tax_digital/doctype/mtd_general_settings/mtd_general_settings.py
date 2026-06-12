@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 
 class MTDGeneralSettings(Document):
@@ -13,12 +14,42 @@ class MTDGeneralSettings(Document):
     if TYPE_CHECKING:
         from frappe.types import DF
 
+        mtd_connector_key_id: DF.Data | None
+        mtd_connector_plan_id: DF.Data | None
+        mtd_connector_private_key: DF.Password | None
+        mtd_connector_public_key: DF.LongText | None
+        mtd_connector_tenant_id: DF.Data | None
+        mtd_connector_url: DF.Data | None
+        mtd_connector_vrn_quantity: DF.Int
         multi_factor_header_reference_salt: DF.Password | None
         obligation_last_sync: DF.Datetime | None
         obligation_sync_lookback_years: DF.Int
         show_sync_warning_after_days: DF.Int
     # end: auto-generated types
-    pass
+
+    def get_private_key(self) -> str | None:
+        return self.get_password("mtd_connector_private_key", raise_exception=False)
+
+    def save_subscribe_setup(
+        self,
+        *,
+        plan_id: str,
+        quantity: int,
+        key_data: dict[str, str],
+    ) -> None:
+        self.mtd_connector_plan_id = plan_id
+        self.mtd_connector_vrn_quantity = quantity
+        self.mtd_connector_key_id = key_data["kid"]
+        self.mtd_connector_private_key = key_data["private_key_pem"]
+        self.mtd_connector_public_key = key_data["public_key_pem"]
+        self.save()
+
+    def save_subscribe_tenant_id(self, tenant_id: str | None) -> None:
+        if not tenant_id:
+            frappe.throw(_("MTD Connector subscribe response did not include tenant_id."))
+
+        self.mtd_connector_tenant_id = tenant_id
+        self.save()
 
 def get_obligation_sync_settings():
     DEFAULT_SHOW_OBLIGATION_SYNC_WARNING_DAYS = 1       # Constant

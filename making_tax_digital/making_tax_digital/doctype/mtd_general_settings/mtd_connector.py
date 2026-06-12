@@ -1,0 +1,486 @@
+# Copyright (c) 2025, Vimal Patel and contributors
+# For license information, please see license.txt
+
+import base64
+import json
+import secrets
+import time
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+import frappe
+import requests
+from frappe import _
+from frappe.utils import get_url
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+SETTINGS_FORM_PATH = "/app/mtd-general-settings"
+
+
+@frappe.whitelist()
+def get_connector_plans() -> dict[str, Any]:
+    _assert_has_settings_permission("read")
+    settings = _get_settings()
+    return MTDConnectorHTTPClient.get(_connector_urls(settings).plans())
+
+
+@frappe.whitelist()
+def get_connector_plan(plan_id: str | None = None) -> dict[str, Any]:
+    _assert_has_settings_permission("read")
+    if not plan_id:
+        frappe.throw(_("Please provide an MTD Connector plan id."))
+
+    settings = _get_settings()
+    return MTDConnectorHTTPClient.get(_connector_urls(settings).plan(plan_id))
+
+
+@frappe.whitelist()
+def subscribe(
+    plan_id: str | None = None, quantity: int | str | None = None
+) -> dict[str, Any]:
+    _assert_has_settings_permission("write")
+    settings = _get_settings()
+
+    resolved_plan_id = plan_id or settings.mtd_connector_plan_id
+    if not resolved_plan_id:
+        frappe.throw(_("Please select an MTD Connector plan."))
+
+    resolved_quantity = _validate_quantity(
+        quantity or settings.mtd_connector_vrn_quantity or 1
+    )
+    key_data = _resolve_subscribe_keys(settings)
+    settings.save_subscribe_setup(
+        plan_id=resolved_plan_id,
+        quantity=resolved_quantity,
+        key_data=key_data,
+    )
+    nonce = MTDConnectorChallengeNonce.generate()
+    MTDConnectorChallengeNonce.cache(nonce, {"kid": key_data["kid"]})
+    # Commit explicitly because the subscribe API can immediately invoke the
+    # connector challenge callback, and the saved key values must be visible
+    # in that callback context.
+    frappe.db.commit()
+
+    redirect_url = _settings_redirect_url()
+    payload = {
+        "client_base_url": _site_base_url(),
+        "iss": _site_base_url(),
+        "public_key_pem": key_data["public_key_pem"],
+        "kid": key_data["kid"],
+        "plan_id": resolved_plan_id,
+        "quantity": resolved_quantity,
+        "success_url": redirect_url,
+        "cancel_url": redirect_url,
+        "challenge_callback_path": MTDConnectorURLs.CHALLENGE_CALLBACK_PATH,
+        "challenge_callback_nonce": nonce,
+    }
+
+    result = MTDConnectorHTTPClient.post(
+        _connector_urls(settings).subscribe(),
+        json=payload,
+    )
+    checkout_url = result.get("checkout_url")
+    if not checkout_url:
+        frappe.throw(
+            _("MTD Connector subscribe response did not include checkout_url.")
+        )
+
+    settings.save_subscribe_tenant_id(result.get("tenant_id"))
+    return {
+        "tenant_id": result.get("tenant_id"),
+        "plan_id": result.get("plan_id"),
+        "quantity": result.get("quantity"),
+        "status": result.get("status"),
+        "checkout_url": checkout_url,
+        "checkout_expires_at": result.get("checkout_expires_at"),
+        "subscription_action": result.get("subscription_action"),
+    }
+
+
+@frappe.whitelist()
+def get_subscription_status() -> dict[str, Any]:
+    _assert_has_settings_permission("read")
+    try:
+        settings = _get_settings()
+        values = _validate_complete_connector_config(settings)
+        token = MTDConnectorCrypto.build_jwt(
+            values["private_key"],
+            kid=values["key_id"],
+            tenant_id=values["tenant_id"],
+            plan_id=values["plan_id"],
+            scope="tenant.status",
+        )
+        return MTDConnectorHTTPClient.get(
+            MTDConnectorURLs(values["connector_url"]).subscription_status(
+                values["plan_id"]
+            ),
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    except Exception:
+        return {"status": "UNKNOWN"}
+
+
+@frappe.whitelist()
+def rotate_connector_keys() -> dict[str, Any]:
+    _assert_has_settings_permission("write")
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+
+    new_private_key_pem, new_public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
+    new_key_id = MTDConnectorCrypto.make_key_id()
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        scope="tenant.keys.rotate",
+    )
+    result = MTDConnectorHTTPClient.post(
+        MTDConnectorURLs(values["connector_url"]).rotate_public_keys(),
+        json={
+            "public_key_pem": new_public_key_pem,
+            "kid": new_key_id,
+            "algorithm": "RS256",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    settings.mtd_connector_key_id = result.get("kid") or new_key_id
+    settings.mtd_connector_private_key = new_private_key_pem
+    settings.mtd_connector_public_key = new_public_key_pem
+    settings.save()
+    return result
+
+
+@frappe.whitelist(allow_guest=True)
+def connector_challenge(
+    subscription_session_id: str | None = None,
+    challenge: str | None = None,
+    challenge_enc: (
+        str | None
+    ) = None,  # Ignored for now, can be used in the future if we want to encrypt the challenge callback request
+    challenge_callback_nonce: str | None = None,
+) -> dict[str, str]:
+    if not subscription_session_id or not challenge or not challenge_callback_nonce:
+        frappe.throw(_("Invalid MTD Connector challenge request."))
+
+    nonce_metadata = MTDConnectorChallengeNonce.pop(challenge_callback_nonce)
+    settings = _get_settings()
+    private_key = settings.get_private_key()
+    key_id = settings.mtd_connector_key_id
+    if (
+        not nonce_metadata
+        or not nonce_metadata.get("kid")
+        or nonce_metadata.get("kid") != key_id
+        or not private_key
+    ):
+        frappe.throw(_("Invalid or expired MTD Connector challenge nonce."))
+
+    return {
+        "subscription_session_id": subscription_session_id,
+        "kid": key_id,
+        "challenge": challenge,
+        "signature": MTDConnectorCrypto.sign_challenge(
+            private_key, subscription_session_id, challenge
+        ),
+    }
+
+
+def _connector_urls(settings=None) -> "MTDConnectorURLs":
+    settings = settings or _get_settings()
+    return MTDConnectorURLs(settings.mtd_connector_url)
+
+
+def _get_settings():
+    return frappe.get_single("MTD General Settings")
+
+
+def _assert_has_settings_permission(ptype: str = "read") -> None:
+    if not frappe.has_permission("MTD General Settings", ptype=ptype):
+        frappe.throw(
+            _("Not permitted to access MTD General Settings."), frappe.PermissionError
+        )
+
+
+def _connector_config_values(settings=None) -> dict[str, Any]:
+    settings = settings or _get_settings()
+    private_key = settings.get_private_key()
+    return {
+        "connector_url": settings.mtd_connector_url,
+        "tenant_id": settings.mtd_connector_tenant_id,
+        "plan_id": settings.mtd_connector_plan_id,
+        "quantity": settings.mtd_connector_vrn_quantity,
+        "key_id": settings.mtd_connector_key_id,
+        "private_key": private_key,
+        "public_key": settings.mtd_connector_public_key,
+    }
+
+
+def _validate_complete_connector_config(settings=None) -> dict[str, Any]:
+    values = _connector_config_values(settings)
+    missing = [key for key, value in values.items() if key != "quantity" and not value]
+    if missing:
+        frappe.throw(
+            _("MTD Connector configuration is incomplete. Missing: {0}").format(
+                ", ".join(missing)
+            )
+        )
+    return values
+
+
+def _validate_quantity(quantity: int | str | None) -> int:
+    try:
+        parsed_quantity = int(quantity or 0)
+    except (TypeError, ValueError):
+        parsed_quantity = 0
+
+    if parsed_quantity < 1:
+        frappe.throw(_("Supported VRN Quantity must be at least 1."))
+
+    return parsed_quantity
+
+
+def _resolve_subscribe_keys(settings) -> dict[str, str]:
+    private_key = settings.get_private_key()
+    key_id = settings.mtd_connector_key_id
+    public_key = settings.mtd_connector_public_key
+
+    if private_key and key_id and public_key:
+        return {
+            "kid": key_id,
+            "private_key_pem": private_key,
+            "public_key_pem": public_key,
+        }
+
+    private_key_pem, public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
+    return {
+        "kid": MTDConnectorCrypto.make_key_id(),
+        "private_key_pem": private_key_pem,
+        "public_key_pem": public_key_pem,
+    }
+
+
+def _site_base_url() -> str:
+    return get_url().rstrip("/")
+
+
+def _settings_redirect_url() -> str:
+    return get_url(SETTINGS_FORM_PATH)
+
+
+class MTDConnectorCrypto:
+    @staticmethod
+    def generate_rsa_key_pair() -> tuple[str, str]:
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private_pem = private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode("utf-8")
+        public_pem = (
+            private_key.public_key()
+            .public_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            .decode("utf-8")
+        )
+        return private_pem, public_pem
+
+    @staticmethod
+    def make_key_id() -> str:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+        return f"frappe-mtd-{stamp}-{secrets.token_hex(4)}"
+
+    @staticmethod
+    def sign_rs256(private_key_pem: str, signing_input: str) -> str:
+        private_key = serialization.load_pem_private_key(
+            private_key_pem.encode("utf-8"), password=None
+        )
+        signature = private_key.sign(
+            signing_input.encode("utf-8"),
+            padding.PKCS1v15(),
+            hashes.SHA256(),
+        )
+        return MTDConnectorCrypto._base64url(signature)
+
+    @staticmethod
+    def sign_challenge(
+        private_key_pem: str, subscription_session_id: str, challenge: str
+    ) -> str:
+        return MTDConnectorCrypto.sign_rs256(
+            private_key_pem,
+            f"{subscription_session_id}.{challenge}",
+        )
+
+    @staticmethod
+    def build_jwt(
+        private_key_pem: str,
+        *,
+        kid: str,
+        tenant_id: str,
+        scope: str,
+        plan_id: str | None = None,
+        ttl_seconds: int = 300,
+    ) -> str:
+        now = int(time.time())
+        payload: dict[str, Any] = {
+            "iss": _site_base_url(),
+            "tenant_id": tenant_id,
+            "scope": scope,
+            "iat": now,
+            "exp": now + ttl_seconds,
+            "jti": str(uuid.uuid4()),
+        }
+        if plan_id:
+            payload["plan_id"] = plan_id
+
+        header = {"alg": "RS256", "typ": "JWT", "kid": kid}
+        header_segment = MTDConnectorCrypto._base64url(
+            json.dumps(header, separators=(",", ":")).encode("utf-8")
+        )
+        payload_segment = MTDConnectorCrypto._base64url(
+            json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        )
+        signing_input = f"{header_segment}.{payload_segment}"
+        return f"{signing_input}.{MTDConnectorCrypto.sign_rs256(private_key_pem, signing_input)}"
+
+    @staticmethod
+    def _base64url(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+class MTDConnectorChallengeNonce:
+    TTL_SECONDS = 300
+
+    @staticmethod
+    def generate() -> str:
+        return secrets.token_urlsafe(32)
+
+    @staticmethod
+    def cache_key(nonce: str) -> str:
+        return f"mtd_connector:challenge_nonce:{nonce}"
+
+    @staticmethod
+    def cache(nonce: str, metadata: dict[str, str]) -> None:
+        frappe.cache().set_value(
+            MTDConnectorChallengeNonce.cache_key(nonce),
+            frappe.as_json(metadata),
+            expires_in_sec=MTDConnectorChallengeNonce.TTL_SECONDS,
+        )
+
+    @staticmethod
+    def pop(nonce: str) -> dict[str, str] | None:
+        cache = frappe.cache()
+        cache_key = MTDConnectorChallengeNonce.cache_key(nonce)
+        raw_value = cache.get_value(cache_key)
+        if raw_value:
+            cache.delete_value(cache_key)
+            return frappe.parse_json(raw_value)
+        return None
+
+
+class MTDConnectorHTTPClient:
+    REQUEST_TIMEOUT_SECONDS = 60
+
+    @staticmethod
+    def parse_error_response(response) -> tuple[str, str]:
+        try:
+            payload = response.json()
+        except ValueError:
+            return "connector_error", response.text
+
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, dict):
+            return error.get("code") or "connector_error", error.get("message") or str(
+                payload
+            )
+
+        if isinstance(payload, dict):
+            return payload.get("code") or "connector_error", payload.get(
+                "message"
+            ) or str(payload)
+
+        return "connector_error", str(payload)
+
+    @staticmethod
+    def raise_for_error_response(response) -> None:
+        code, message = MTDConnectorHTTPClient.parse_error_response(response)
+        frappe.throw(f"{code}: {message}")
+
+    @staticmethod
+    def get(url: str, **kwargs) -> dict[str, Any]:
+        return MTDConnectorHTTPClient._request("GET", url, **kwargs)
+
+    @staticmethod
+    def post(url: str, **kwargs) -> dict[str, Any]:
+        return MTDConnectorHTTPClient._request("POST", url, **kwargs)
+
+    @staticmethod
+    def _request(method: str, url: str, **kwargs) -> dict[str, Any]:
+        try:
+            response = requests.request(
+                method,
+                url,
+                timeout=MTDConnectorHTTPClient.REQUEST_TIMEOUT_SECONDS,
+                **kwargs,
+            )
+        except requests.RequestException as exc:
+            frappe.throw(_("Could not reach MTD Connector: {0}").format(str(exc)))
+
+        if 200 <= response.status_code < 300:
+            try:
+                return response.json()
+            except ValueError:
+                frappe.throw(_("MTD Connector returned an invalid JSON response."))
+
+        MTDConnectorHTTPClient.raise_for_error_response(response)
+        return {}
+
+
+class MTDConnectorURLs:
+    API_V1_PREFIX = "/api/v1"
+    PRODUCT_TAG = "mtd"
+    CHALLENGE_CALLBACK_PATH = (
+        "/api/method/"
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings."
+        "mtd_connector.connector_challenge"
+    )
+
+    def __init__(self, base_url: str | None):
+        self.base_url = self.normalize_base_url(base_url)
+
+    @staticmethod
+    def normalize_base_url(url: str | None) -> str:
+        normalized = (url or "").strip().rstrip("/")
+        if not normalized:
+            frappe.throw(_("MTD Connector URL is required."))
+
+        if normalized.endswith(MTDConnectorURLs.API_V1_PREFIX):
+            normalized = (
+                normalized[: -len(MTDConnectorURLs.API_V1_PREFIX)].rstrip("/")
+                or normalized
+            )
+
+        return normalized
+
+    def api_url(self, path: str) -> str:
+        normalized_path = path if path.startswith("/") else f"/{path}"
+        return f"{self.base_url}{normalized_path}"
+
+    def plans(self, product_tag: str | None = None) -> str:
+        tag = product_tag or self.PRODUCT_TAG
+        return f"{self.api_url(f'{self.API_V1_PREFIX}/plans')}?product_tag={tag}"
+
+    def plan(self, plan_id: str) -> str:
+        return self.api_url(f"{self.API_V1_PREFIX}/plans/{plan_id}")
+
+    def subscribe(self) -> str:
+        return self.api_url(f"{self.API_V1_PREFIX}/tenants/subscribe")
+
+    def subscription_status(self, plan_id: str) -> str:
+        return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/subscriptions/{plan_id}")
+
+    def rotate_public_keys(self) -> str:
+        return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/public-keys/rotate")
