@@ -1,8 +1,364 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
-// frappe.ui.form.on("MTD General Settings", {
-// 	refresh(frm) {
+const MTD_CONNECTOR_METHOD =
+    "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector";
 
-// 	},
-// });
+frappe.ui.form.on("MTD General Settings", {
+    refresh(frm) {
+        frm.mtd_connector_status = null;
+        frm.mtd_connector_added_buttons = {};
+        frm.mtd_connector_plan_detail = null;
+        render_subscription_status(frm);
+        setup_connector_actions(frm);
+        setup_connector_url_menu(frm);
+        load_plan_detail(frm);
+    }
+});
+
+function setup_connector_url_menu(frm) {
+    if (frm.mtd_connector_url_menu_added || !frappe.model.can_write(frm.doctype)) {
+        return;
+    }
+
+    frm.page.add_menu_item(__("Set MTD Connector URL"), () => show_set_connector_url_dialog(frm));
+    frm.mtd_connector_url_menu_added = true;
+}
+
+async function show_set_connector_url_dialog(frm) {
+    const dialog = new frappe.ui.Dialog({
+        title: __("Set MTD Connector URL"),
+        fields: [
+            {
+                fieldname: "mtd_connector_url",
+                fieldtype: "Data",
+                label: __("MTD Connector URL"),
+                options: "URL",
+                reqd: 1,
+                default: frm.doc.mtd_connector_url || ""
+            }
+        ],
+        primary_action_label: __("Save"),
+        primary_action(values) {
+            dialog.hide();
+            save_connector_url(frm, values.mtd_connector_url);
+        }
+    });
+    dialog.show();
+}
+
+async function save_connector_url(frm, url) {
+    const connector_url = (url || "").trim();
+    if (!connector_url) {
+        frappe.msgprint(__("MTD Connector URL is required."));
+        return;
+    }
+
+    frm.set_value("mtd_connector_url", connector_url);
+    await frm.save();
+    await frm.reload_doc();
+    frappe.show_alert({
+        message: __("MTD Connector URL saved."),
+        indicator: "green"
+    });
+}
+
+function setup_connector_actions(frm) {
+    if (!frm.doc.mtd_connector_url) {
+        render_connector_setup_message(
+            frm,
+            __("Set the MTD Connector URL from the menu (⋯) to subscribe.")
+        );
+        return;
+    }
+
+    if (!frm.doc.mtd_connector_tenant_id) {
+        add_subscribe_button(frm, null);
+        return;
+    }
+
+    refresh_connector_status(frm);
+}
+
+function should_show_subscribe_action(frm, status_response) {
+    if (!frm.doc.mtd_connector_tenant_id) {
+        return true;
+    }
+
+    return status_response?.status === "EXPIRED";
+}
+
+function add_subscribe_button(frm, status) {
+    const label = status === "EXPIRED" ? __("Resubscribe") : __("Subscribe");
+    add_connector_button(frm, label, () => show_subscribe_dialog(frm, status));
+}
+
+function update_rotate_keys_menu(frm, status) {
+    const is_active = status === "ACTIVE";
+
+    if (is_active && !frm.mtd_connector_rotate_menu_item) {
+        frm.mtd_connector_rotate_menu_item = frm.page.add_menu_item(
+            __("Rotate Connector Keys"),
+            () => rotate_connector_keys(frm)
+        );
+    }
+
+    frm.mtd_connector_rotate_menu_item?.toggle(is_active);
+}
+
+function add_connector_button(frm, label, handler) {
+    frm.mtd_connector_added_buttons = frm.mtd_connector_added_buttons || {};
+    if (frm.mtd_connector_added_buttons[label]) {
+        return;
+    }
+    frm.add_custom_button(label, handler);
+    frm.mtd_connector_added_buttons[label] = true;
+}
+
+async function refresh_connector_status(frm, { notify = false } = {}) {
+    try {
+        const response = await frappe.call({
+            method: `${MTD_CONNECTOR_METHOD}.get_subscription_status`
+        });
+        frm.mtd_connector_status = response.message;
+        render_subscription_status(frm, response.message);
+        update_status_driven_actions(frm, response.message);
+        if (notify) {
+            frappe.show_alert({
+                message: __("Subscription status refreshed."),
+                indicator: "green"
+            });
+        }
+    } catch (e) {
+        render_connector_setup_message(frm, __("Could not refresh MTD Connector subscription status."));
+    }
+}
+
+function update_status_driven_actions(frm, status_response) {
+    if (should_show_subscribe_action(frm, status_response)) {
+        add_subscribe_button(frm, status_response?.status);
+    }
+
+    update_rotate_keys_menu(frm, status_response?.status);
+}
+
+function render_subscription_status(frm, status_response = null) {
+    const field = frm.get_field("mtd_connector_subscription_status_html");
+    if (!field) return;
+
+    const has_tenant = Boolean(frm.doc.mtd_connector_tenant_id);
+    const status = has_tenant ? status_response?.status || "UNKNOWN" : "UNSUBSCRIBED";
+    const label = format_status_label(status);
+
+    const status_pill = `<span class="indicator-pill ${status_color(status)}">${frappe.utils.escape_html(label)}</span>`;
+    const refresh_button = has_tenant
+        ? `<button type="button" class="btn btn-xs mtd-refresh-status" ` +
+          `style="background: none; border: none; box-shadow: none; padding: 0; ` +
+          `stroke-width: 1.5px;" ` +
+          `title="${__("Refresh Subscription Status")}">${frappe.utils.icon("refresh", "sm")}</button>`
+        : "";
+
+    const rows = [status_row_html(__("Subscription Status"), status_pill + refresh_button)];
+
+    if (status !== "UNSUBSCRIBED") {
+        const plan_value = format_plan_value(frm.mtd_connector_plan_detail);
+        const plan_pill = plan_value
+            ? `<span class="indicator-pill gray">${frappe.utils.escape_html(plan_value)}</span>`
+            : "";
+        rows.push(status_row_html(__("Plan"), plan_pill));
+    }
+
+    if (status === "ACTIVE") {
+        const expires = format_local_datetime(status_response?.subscription_expires_at);
+        if (expires) {
+            rows.push(status_row(__("Subscription Expires"), expires, "blue"));
+        }
+
+        if (status_response?.vrn_used != null && status_response?.quantity != null) {
+            const vrn_used = Number(status_response.vrn_used);
+            const quantity = Number(status_response.quantity);
+            const at_capacity = vrn_used >= quantity;
+            rows.push(
+                status_row(
+                    __("VRNs Used"),
+                    __("{0} of {1}", [status_response.vrn_used, status_response.quantity]),
+                    at_capacity ? "red" : "green"
+                )
+            );
+        }
+    }
+
+    field.$wrapper.html(
+        `<div class="mtd-connector-status" ` +
+            `style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 24px; margin-bottom: 15px;">` +
+            `${rows.join("")}</div>`
+    );
+
+    field.$wrapper.find(".mtd-refresh-status").on("click", () => refresh_connector_status(frm, { notify: true }));
+}
+
+function status_row(label, value, color) {
+    const pill = `<span class="indicator-pill ${color}">${frappe.utils.escape_html(String(value))}</span>`;
+    return status_row_html(label, pill);
+}
+
+function status_row_html(label, value_html) {
+    return (
+        `<div><div class="control-label">${label}</div>` +
+        `<div style="display: flex; align-items: center; gap: 8px;">${value_html}</div></div>`
+    );
+}
+
+async function load_plan_detail(frm) {
+    frm.mtd_connector_plan_detail = null;
+    const plan_id = frm.doc.mtd_connector_plan_id;
+    if (!plan_id) {
+        return;
+    }
+
+    try {
+        const response = await frappe.call({
+            method: `${MTD_CONNECTOR_METHOD}.get_connector_plan`,
+            args: { plan_id }
+        });
+        frm.mtd_connector_plan_detail = response.message;
+    } catch (e) {
+        frm.mtd_connector_plan_detail = null;
+    }
+
+    render_subscription_status(frm, frm.mtd_connector_status);
+}
+
+function format_plan_value(plan) {
+    if (!plan) {
+        return "";
+    }
+
+    const description = plan.product_description || "";
+    const price = format_plan_price(plan.price, plan.currency);
+    const duration = format_status_label(plan.renewal_duration);
+    const billing = [price, duration].filter(Boolean).join(" / ");
+
+    return [description, billing].filter(Boolean).join(" — ");
+}
+
+function format_plan_price(price, currency) {
+    if (price === undefined || price === null || price === "") {
+        return "";
+    }
+
+    const symbols = { gbp: "£", usd: "$", eur: "€" };
+    const code = (currency || "").toLowerCase();
+    const symbol = symbols[code];
+
+    return symbol ? `${symbol}${price}` : [price, (currency || "").toUpperCase()].filter(Boolean).join(" ");
+}
+
+function format_status_label(status) {
+    return String(status || "")
+        .toLowerCase()
+        .split("_")
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+}
+
+function format_local_datetime(utc_string) {
+    if (!utc_string) return "";
+    const parsed = new Date(utc_string);
+    return Number.isNaN(parsed.getTime()) ? utc_string : parsed.toLocaleString();
+}
+
+function render_connector_setup_message(frm, message) {
+    if (!frm.dashboard) return;
+    frm.dashboard.clear_headline();
+    frm.dashboard.set_headline(message);
+}
+
+function status_color(status) {
+    const colors = {
+        ACTIVE: "green",
+        UNDER_GRACE_PERIOD: "orange",
+        PAYMENT_PENDING: "orange",
+        PAYMENT_IN_PROGRESS: "blue",
+        EXPIRED: "red",
+        UNSUBSCRIBED: "red"
+    };
+    return colors[status] || "gray";
+}
+
+async function show_subscribe_dialog(frm, status) {
+    if (frm.is_dirty()) {
+        await frm.save();
+    }
+
+    const response = await frappe.call({
+        method: `${MTD_CONNECTOR_METHOD}.get_connector_plans`
+    });
+    const plans = response.message?.plans || [];
+    if (!plans.length) {
+        frappe.msgprint(__("No active MTD Connector plans are available."));
+        return;
+    }
+
+    const plan_options = plans.map((plan) => ({
+        value: plan.plan_id,
+        label: format_plan_value(plan) || plan.plan_id
+    }));
+
+    const dialog = new frappe.ui.Dialog({
+        title: status === "EXPIRED" ? __("Resubscribe to MTD Connector") : __("Subscribe to MTD Connector"),
+        fields: [
+            {
+                fieldname: "plan_id",
+                fieldtype: "Select",
+                label: __("Plan"),
+                options: plan_options,
+                default: frm.doc.mtd_connector_plan_id || plans[0].plan_id,
+                reqd: 1
+            },
+            {
+                fieldname: "quantity",
+                fieldtype: "Int",
+                label: __("Supported VRN Quantity"),
+                default: frm.doc.mtd_connector_vrn_quantity || 1,
+                reqd: 1
+            }
+        ],
+        primary_action_label: __("Continue to Stripe Checkout"),
+        primary_action(values) {
+            dialog.hide();
+            subscribe_to_connector(frm, values.plan_id, values.quantity);
+        }
+    });
+    dialog.show();
+}
+
+async function subscribe_to_connector(frm, plan_id, quantity) {
+    const response = await frappe.call({
+        method: `${MTD_CONNECTOR_METHOD}.subscribe`,
+        args: { plan_id, quantity }
+    });
+    const checkout_url = response.message?.checkout_url;
+    if (!checkout_url) {
+        frappe.msgprint(__("MTD Connector did not return a Stripe Checkout URL."));
+        return;
+    }
+    window.location.href = checkout_url;
+}
+
+async function rotate_connector_keys(frm) {
+    frappe.confirm(
+        __("Rotate connector keys now? The new key will be used for future connector API calls."),
+        async () => {
+            await frappe.call({
+                method: `${MTD_CONNECTOR_METHOD}.rotate_connector_keys`
+            });
+            frappe.show_alert({
+                message: __("MTD Connector keys rotated successfully."),
+                indicator: "green"
+            });
+            await frm.reload_doc();
+        }
+    );
+}

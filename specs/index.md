@@ -13,9 +13,15 @@ Specs are numbered in business-flow order. Start with `01-overview.md`, then fol
 | 07 | [07-vat-return-submission.md](07-vat-return-submission.md) | VAT return submission, declaration gating, and receipt persistence |
 | 08 | [08-test-policy.md](08-test-policy.md) | Minimum automated test coverage expectations for safe evolution |
 | 09 | [09-known-gaps.md](09-known-gaps.md) | Known functional and test coverage gaps to address |
+| 10 | [10-mtd-connector-subscription.md](10-mtd-connector-subscription.md) | MTD Connector subscription, Stripe Checkout, live status, and key rotation |
 
 ## Reading Order
 
 1. **Onboarding** — `01-overview.md`
 2. **Core VAT flow** — `02` through `07` (connect → configure → sync → prepare → submit)
-3. **Development support** — `08-test-policy.md`, `09-known-gaps.md`
+3. **Connector subscription** — `10-mtd-connector-subscription.md`
+4. **Development support** — `08-test-policy.md`, `09-known-gaps.md`
+
+## Implementation Tasks
+
+Task breakdowns live in [tasks/index.md](tasks/index.md). Start with the first unchecked task for the MTD Connector subscription implementation.

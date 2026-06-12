@@ -5,6 +5,16 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "section_break_kopm",
+  "mtd_connector_tenant_id",
+  "mtd_connector_subscription_status_html",
+  "mtd_connector_url",
+  "mtd_connector_plan_id",
+  "mtd_connector_vrn_quantity",
+  "mtd_connector_key_id",
+  "mtd_connector_private_key",
+  "mtd_connector_public_key",
+  "section_break_azxj",
   "multi_factor_header_reference_salt",
   "mtd_vat_return_sync_section",
   "show_sync_warning_after_days",
@@ -43,13 +53,77 @@
    "fieldtype": "Int",
    "label": "Show Sync Warning After (Days)",
    "non_negative": 1
+  },
+  {
+   "fieldname": "section_break_kopm",
+   "fieldtype": "Section Break",
+   "label": "iMORPHr MTD Connector"
+  },
+  {
+   "fieldname": "mtd_connector_subscription_status_html",
+   "fieldtype": "HTML",
+   "label": "Subscription Status"
+  },
+  {
+   "fieldname": "section_break_azxj",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "mtd_connector_url",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "URL",
+   "options": "URL"
+  },
+  {
+   "fieldname": "mtd_connector_tenant_id",
+   "fieldtype": "Data",
+   "label": "Tenant Id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mtd_connector_plan_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Plan Id",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mtd_connector_key_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Key Id",
+   "read_only": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "mtd_connector_vrn_quantity",
+   "fieldtype": "Int",
+   "hidden": 1,
+   "label": "Supported VRN Quantity",
+   "non_negative": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "mtd_connector_private_key",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "Private Key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "mtd_connector_public_key",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Public Key",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-11-17 06:14:28.168671",
+ "modified": "2026-06-12 14:04:40.302774",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",
