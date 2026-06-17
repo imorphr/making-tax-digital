@@ -8,6 +8,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import quote
 
 import frappe
 import requests
@@ -17,6 +18,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 SETTINGS_FORM_PATH = "/app/mtd-general-settings"
+COMPANY_MTD_SETTING_FORM_PATH = "/app/company-mtd-setting"
+HMRC_OAUTH_SCOPES = "read:vat write:vat"
 
 
 @frappe.whitelist()
@@ -97,6 +100,123 @@ def subscribe(
         "checkout_expires_at": result.get("checkout_expires_at"),
         "subscription_action": result.get("subscription_action"),
     }
+
+
+@frappe.whitelist()
+def get_hmrc_connection_status(company: str | None = None) -> dict[str, Any]:
+    _assert_has_company_mtd_setting_permission(company, "read")
+    vrn = _get_company_vrn(company)
+    if not vrn:
+        return {"vrn": None, "connected": False}
+
+    try:
+        settings = _get_settings()
+        values = _validate_complete_connector_config(settings)
+        token = MTDConnectorCrypto.build_jwt(
+            values["private_key"],
+            kid=values["key_id"],
+            tenant_id=values["tenant_id"],
+            plan_id=values["plan_id"],
+            scope="oauth.read",
+        )
+        return MTDConnectorHTTPClient.get(
+            MTDConnectorURLs(values["connector_url"]).hmrc_vat_connection_status(vrn),
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    except Exception:
+        return {"vrn": vrn, "connected": False}
+
+
+@frappe.whitelist()
+def start_hmrc_oauth(company: str | None = None) -> dict[str, Any]:
+    _assert_has_company_mtd_setting_permission(company, "write")
+    vrn = _get_company_vrn(company)
+    if not vrn:
+        frappe.throw(
+            _("Company {0} does not have a valid tax ID (VRN).").format(company)
+        )
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        plan_id=values["plan_id"],
+        scope="oauth.manage",
+    )
+    result = MTDConnectorHTTPClient.post(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_oauth_start(vrn),
+        json={
+            "redirect_url": _company_mtd_setting_redirect_url(company),
+            "scope": HMRC_OAUTH_SCOPES,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    authorization_url = result.get("authorization_url")
+    if not authorization_url:
+        frappe.throw(
+            _("MTD Connector did not return an HMRC authorization URL.")
+        )
+    return result
+
+
+def fetch_hmrc_obligations(
+    company: str,
+    from_date: str | None,
+    to_date: str | None,
+    status: str | None = None,
+) -> dict[str, Any]:
+    vrn = _get_company_vrn(company)
+    if not vrn:
+        frappe.throw(
+            _("Company {0} does not have a valid tax ID (VRN).").format(company)
+        )
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+    params: dict[str, str] = {}
+    if from_date:
+        params["from"] = from_date
+    if to_date:
+        params["to"] = to_date
+    if status:
+        params["status"] = status
+
+    return MTDConnectorHTTPClient.get(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_obligations(vrn),
+        headers=_build_hmrc_vat_jwt_headers(
+            values["private_key"],
+            kid=values["key_id"],
+            tenant_id=values["tenant_id"],
+            plan_id=values["plan_id"],
+            scope="vat.read",
+        ),
+        params=params or None,
+    )
+
+
+def submit_hmrc_vat_return(company: str, return_data: dict[str, Any]) -> dict[str, Any]:
+    vrn = _get_company_vrn(company)
+    if not vrn:
+        frappe.throw(
+            _("Company {0} does not have a valid tax ID (VRN).").format(company)
+        )
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+
+    return MTDConnectorHTTPClient.post(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_returns(vrn),
+        json=return_data,
+        headers=_build_hmrc_vat_jwt_headers(
+            values["private_key"],
+            kid=values["key_id"],
+            tenant_id=values["tenant_id"],
+            plan_id=values["plan_id"],
+            scope="vat.submit",
+        ),
+    )
 
 
 @frappe.whitelist()
@@ -203,6 +323,27 @@ def _assert_has_settings_permission(ptype: str = "read") -> None:
         )
 
 
+def _assert_has_company_mtd_setting_permission(
+    company: str | None, ptype: str = "read"
+) -> None:
+    if not company:
+        frappe.throw(_("Company is required."))
+
+    if not frappe.has_permission("Company MTD Setting", ptype=ptype):
+        frappe.throw(
+            _("Not permitted to access Company MTD Setting."), frappe.PermissionError
+        )
+
+
+def _get_company_vrn(company: str) -> str | None:
+    tax_id = frappe.db.get_value("Company", company, "tax_id")
+    if not tax_id:
+        return None
+
+    normalized_vrn = str(tax_id).strip()
+    return normalized_vrn or None
+
+
 def _connector_config_values(settings=None) -> dict[str, Any]:
     settings = settings or _get_settings()
     private_key = settings.get_private_key()
@@ -267,6 +408,38 @@ def _site_base_url() -> str:
 
 def _settings_redirect_url() -> str:
     return get_url(SETTINGS_FORM_PATH)
+
+
+def _company_mtd_setting_redirect_url(company: str) -> str:
+    return get_url(f"{COMPANY_MTD_SETTING_FORM_PATH}/{quote(company)}")
+
+
+def _build_hmrc_vat_jwt_headers(
+    private_key_pem: str,
+    *,
+    kid: str,
+    tenant_id: str,
+    plan_id: str,
+    scope: str,
+) -> dict[str, str]:
+    from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import (
+        FraudPreventionHeaderBuilderFactory,
+    )
+
+    token = MTDConnectorCrypto.build_jwt(
+        private_key_pem,
+        kid=kid,
+        tenant_id=tenant_id,
+        plan_id=plan_id,
+        scope=scope,
+    )
+    headers = (
+        FraudPreventionHeaderBuilderFactory.create()
+        .set_all_fraud_prevention_headers()
+        .build()
+    )
+    headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
 class MTDConnectorCrypto:
@@ -481,6 +654,30 @@ class MTDConnectorURLs:
 
     def subscription_status(self, plan_id: str) -> str:
         return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/subscriptions/{plan_id}")
+
+    def hmrc_vat_connection_status(self, vrn: str) -> str:
+        normalized_vrn = quote((vrn or "").strip(), safe="")
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/connection-status"
+        )
+
+    def hmrc_vat_oauth_start(self, vrn: str) -> str:
+        normalized_vrn = quote((vrn or "").strip(), safe="")
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/oauth/start"
+        )
+
+    def hmrc_vat_obligations(self, vrn: str) -> str:
+        normalized_vrn = quote((vrn or "").strip(), safe="")
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/obligations"
+        )
+
+    def hmrc_vat_returns(self, vrn: str) -> str:
+        normalized_vrn = quote((vrn or "").strip(), safe="")
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/returns"
+        )
 
     def rotate_public_keys(self) -> str:
         return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/public-keys/rotate")

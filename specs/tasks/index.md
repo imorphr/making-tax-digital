@@ -16,3 +16,9 @@ Ordered implementation tasks for the Making Tax Digital Frappe app. Each task sh
 
 - [x] **01** — [MTD Connector subscription](./01-mtd-connector-subscription.md) — Frappe-native Stripe subscription through `mtd_connector`, nonce-protected challenge callback, live status refresh, and key rotation per [10-mtd-connector-subscription.md](../10-mtd-connector-subscription.md)
 - [x] **02** — [Persisted subscribe setup](./02-mtd-connector-persisted-subscribe-setup.md) — Persist key ID, key pair, plan, and quantity before subscribe; treat key-ready setup without tenant ID as valid retry state per [10-mtd-connector-subscription.md](../10-mtd-connector-subscription.md)
+
+## HMRC VAT proxy — Frappe app (tasks 03+)
+
+Work **mtd_connector Task 46** first when submission requires enriched success JSON with receipt fields.
+
+- [x] **03** — [VAT return submit via connector](./03-vat-return-submit-via-connector.md) — `submit_hmrc_vat_return` in `mtd_connector.py`; delegate from `HMRCVATClient.submit_tax_return`; parse `receiptFieldsFromHmrcResponseHeaders`; remove `run_in_hmrc_sandbox`; DocType submission tests per [07-vat-return-submission.md](../07-vat-return-submission.md) and [11-hmrc-connector-vat-proxy.md](../11-hmrc-connector-vat-proxy.md). **Depends on:** mtd_connector [Task 46](/home/vishal/projects/imorphr/elixir/mtd_connector/specs/tasks/46_vat_returns_enrich_success_json_receipt_fields.md)

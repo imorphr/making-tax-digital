@@ -1,10 +1,13 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
+const MTD_CONNECTOR_METHOD =
+    "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector";
+
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
-        add_test_custom_action(frm);
         show_box_settings_if_form_is_not_new(frm);
+        refresh_hmrc_connection_status(frm);
     }
 });
 
@@ -52,18 +55,84 @@ function prepare_filter_route_argument_for_report(key, frm) {
     return filter;
 }
 
-function add_test_custom_action(frm) {
-    // if (frm.is_new() || !frappe.boot.developer_mode) {
-    //     return;
-    // }
-
-    if (frm.is_new()) {
+async function refresh_hmrc_connection_status(frm) {
+    const field = frm.get_field("hmrc_connection_status");
+    if (!field) {
         return;
     }
 
-    frm.add_custom_button(__("Open MTD Test Console"), () => {
-        const company = encodeURIComponent(frm.doc.company);
-        window.location.href = `/mtd_test_api?company=${company}`;
-    });
+    if (frm.is_new() || !frm.doc.company) {
+        render_hmrc_connection_status(field, null);
+        return;
+    }
+
+    render_hmrc_connection_status(field, null, { loading: true });
+
+    try {
+        const response = await frappe.call({
+            method: `${MTD_CONNECTOR_METHOD}.get_hmrc_connection_status`,
+            args: { company: frm.doc.company }
+        });
+        render_hmrc_connection_status(field, response.message);
+        update_hmrc_connection_actions(frm, response.message);
+    } catch (e) {
+        render_hmrc_connection_status(field, { connected: false });
+        update_hmrc_connection_actions(frm, { connected: false });
+    }
+}
+
+function render_hmrc_connection_status(field, status_response, { loading = false } = {}) {
+    const status_label = loading
+        ? __("Checking...")
+        : status_response?.connected
+          ? __("Connected")
+          : __("Not Connected");
+    const color = loading ? "blue" : status_response?.connected ? "green" : "red";
+    const status_pill =
+        `<span class="indicator-pill ${color}">${frappe.utils.escape_html(status_label)}</span>`;
+
+    field.$wrapper.html(
+        `<div>` +
+            `<div class="control-label">${__("HMRC Connection Status")}</div>` +
+            `<div style="display: flex; align-items: center; gap: 8px;">${status_pill}</div>` +
+        `</div>`
+    );
+}
+
+function update_hmrc_connection_actions(frm, status_response) {
+    if (frm.is_new() || !frm.doc.company) {
+        return;
+    }
+
+    if (status_response?.connected) {
+        frm.add_custom_button(__("Reconnect HMRC"), () => connect_hmrc(frm));
+
+        if (frappe.boot.developer_mode) {
+            frm.add_custom_button(__("Open MTD Test Console"), () => {
+                const company = encodeURIComponent(frm.doc.company);
+                window.location.href = `/mtd_test_api?company=${company}`;
+            });
+        }
+        return;
+    }
+
+    frm.add_custom_button(__("Connect HMRC"), () => connect_hmrc(frm));
+}
+
+async function connect_hmrc(frm) {
+    try {
+        const response = await frappe.call({
+            method: `${MTD_CONNECTOR_METHOD}.start_hmrc_oauth`,
+            args: { company: frm.doc.company }
+        });
+        const authorization_url = response.message?.authorization_url;
+        if (!authorization_url) {
+            frappe.msgprint(__("MTD Connector did not return an HMRC authorization URL."));
+            return;
+        }
+        window.location.href = authorization_url;
+    } catch (e) {
+        // frappe.call surfaces connector errors to the user
+    }
 }
 

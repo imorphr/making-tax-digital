@@ -8,7 +8,7 @@ Submit prepared VAT returns to HMRC with legal declaration gating and persist su
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/api.py`
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/mtd_vat_return.js`
 - `making_tax_digital/api/mtd/vat.py`
-- `making_tax_digital/api/mtd/http_client.py`
+- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py` (`submit_hmrc_vat_return`)
 
 ## Status and Invariants
 1. Allowed return statuses are:
@@ -26,16 +26,15 @@ Submit prepared VAT returns to HMRC with legal declaration gating and persist su
 2. UI must present declaration text before triggering submit.
 3. HMRC submission payload must include all mandatory keys and `finalised=true`.
 4. Server-side payload validation must enforce presence and expected types.
-5. Submission request must include fraud prevention headers and bearer token.
-6. Successful submission must persist response from HMRC:
-   - receipt JSON (headers + body)
-   - correlation ID
-   - receipt ID/timestamp
-   - processing date/form bundle/payment indicator/charge reference
+5. Submission must call mtd_connector `POST /api/v1/hmrc/vat/{vrn}/returns` with JWT scope `vat.submit` and allowlisted `Gov-*` fraud-prevention headers built on the Frappe backend.
+6. Successful submission must persist connector enriched success JSON:
+   - `submission_receipt_json` — full connector response as-is (includes `receiptFieldsFromHmrcResponseHeaders`)
+   - `correlation_id`, `receipt_id`, `receipt_timestamp` — from `receiptFieldsFromHmrcResponseHeaders` (`correlationId`, `receiptId`, `receiptTimestamp`); empty string when connector returns `""`
+   - `processing_date`, `form_bundle_number`, `payment_indicator`, `charge_ref_number` — from top-level HMRC body fields
 7. On success, return status transitions to `Sent To HMRC` and document submits.
 
 ## Security Considerations
-1. Submission path must require valid auth token and fraud prevention headers for protected HMRC calls.
+1. Submission path must use connector JWT auth and fraud prevention headers; HMRC tokens never stored in Frappe.
 2. Receipt persistence should store audit metadata without exposing secrets.
 3. Error messages shown to end users should be actionable while avoiding leakage of sensitive internals.
 
@@ -45,11 +44,11 @@ Submit prepared VAT returns to HMRC with legal declaration gating and persist su
 
 ## Edge Cases
 - HMRC error payload includes multiple errors and paths.
-- Receipt headers use case-variant keys (e.g., `Receipt-ID` vs `Receipt-Id`).
+- Missing upstream receipt headers arrive as empty strings in `receiptFieldsFromHmrcResponseHeaders`.
 - Numeric values require stricter formatting constraints than current type checks.
 
 ## Acceptance Criteria
 1. Invalid state submissions are blocked with clear errors.
-2. HMRC errors are surfaced in user-readable form.
-3. Receipt fields are populated consistently across supported header variants.
+2. Connector errors are surfaced in user-readable form (`code: message`).
+3. Receipt fields are populated from connector enriched success JSON.
 4. Submitted returns cannot be re-prepared or re-submitted through standard actions.

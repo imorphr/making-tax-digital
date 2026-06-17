@@ -29,7 +29,6 @@ class CompanyMTDSetting(Document):
         box_settings_html: DF.TextEditor | None
         box_settings_json: DF.JSON | None
         company: DF.Link
-        mtd_connection: DF.Link
         vat_scheme: DF.Literal["", "Annual Accounting", "Retail", "Exemption"]
     # end: auto-generated types
     @classmethod
@@ -55,26 +54,11 @@ class CompanyMTDSetting(Document):
             self.populate_default_box_settings()
 
     def validate(self):
-        self.ensure_unique_mtd_connection()
         self.ensure_box_settings_exists()
 
     def before_save(self):
         # Make box settings HTML field in sync with box settings json
         self.sync_box_settings_html_from_json()
-
-    def ensure_unique_mtd_connection(self):
-        # Check if the same mtd_connection is used in another company
-        if self.mtd_connection:
-            existing = frappe.db.exists(
-                "Company MTD Setting",
-                {"mtd_connection": self.mtd_connection,
-                    "name": ["!=", self.name]}
-            )
-            if existing:
-                frappe.throw(
-                    ("The MTD Connection '{0}' is already assigned to another company. Each MTD Connection must be unique per company.").format(
-                        self.mtd_connection)
-                )
 
     def ensure_box_settings_exists(self):
         ensure_all_box_settings_exist(self.box_settings_json)

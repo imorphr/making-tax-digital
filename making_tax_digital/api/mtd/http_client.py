@@ -1,7 +1,7 @@
 import requests
 import frappe
 from frappe.utils import escape_html, get_url_to_form
-from making_tax_digital.api.mtd.auth import get_mtd_app_auth_token, get_mtd_connected_app
+# from making_tax_digital.api.mtd.auth import get_mtd_app_auth_token, get_mtd_connected_app
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilderFactory
 
 class HTTPClient:
@@ -9,18 +9,19 @@ class HTTPClient:
         self.company_name = company_name
 
     def get_accept_and_authorization_headers(self, version="1.0"):
-        access_token = get_mtd_app_auth_token(self.company_name)
-        if not access_token:
-            connected_app = get_mtd_connected_app(self.company_name)
-            connected_app_link = get_url_to_form("Connected App", connected_app.name)
-            connected_app_label = escape_html(connected_app.provider_name or connected_app.name)
-            frappe.throw(
-                f"No access token was found. Please connect your account to app <a href='{connected_app_link}'>{connected_app_label}</a> first."
-            )
-        return {
-            "Accept": f"application/vnd.hmrc.{version}+json",
-            "Authorization": f"Bearer {access_token}"
-        }
+        pass
+        # access_token = get_mtd_app_auth_token(self.company_name)
+        # if not access_token:
+        #     connected_app = get_mtd_connected_app(self.company_name)
+        #     connected_app_link = get_url_to_form("Connected App", connected_app.name)
+        #     connected_app_label = escape_html(connected_app.provider_name or connected_app.name)
+        #     frappe.throw(
+        #         f"No access token was found. Please connect your account to app <a href='{connected_app_link}'>{connected_app_label}</a> first."
+        #     )
+        # return {
+        #     "Accept": f"application/vnd.hmrc.{version}+json",
+        #     "Authorization": f"Bearer {access_token}"
+        # }
 
     def get_fraud_prevention_headers(self):
         return FraudPreventionHeaderBuilderFactory.create().set_all_fraud_prevention_headers().build()

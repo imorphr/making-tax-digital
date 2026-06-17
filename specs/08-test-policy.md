@@ -4,7 +4,6 @@
 Define minimum automated coverage needed to safely evolve MTD VAT behavior.
 
 ## Existing Strong Coverage
-- HMRC config selection: `making_tax_digital/tests/test_hmrc_config.py`
 - HMRC error parsing: `making_tax_digital/api/mtd/test_http_client.py`
 - Fraud prevention:
   - Header builder
@@ -12,6 +11,9 @@ Define minimum automated coverage needed to safely evolve MTD VAT behavior.
   - IP chain analyzer
   - Server public IP resolver
   - MFA login header
+- MTD Connector integration:
+  - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/test_mtd_connector.py` (subscription, OAuth, connection status, obligations)
+  - `making_tax_digital/api/mtd/test_vat.py` (`HMRCVATClient.fetch_obligations` delegation)
 - Obligation sync and VAT return status mapping:
   - `test_mtd_vat_return.py`
   - `test_obligation_sync_for_company.py`
@@ -25,14 +27,13 @@ Define minimum automated coverage needed to safely evolve MTD VAT behavior.
   - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/test_mtd_general_settings.py`
   - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return_entry/test_mtd_vat_return_entry.py`
   - `making_tax_digital/making_tax_digital/doctype/latest_2fa_user_login/test_latest_2fa_user_login.py`
-- Token liveness behavior after implementing expiry checks.
+- Migrate remaining direct HMRC VAT client methods to mtd_connector (returns fetch, check-vrn) with connector tests.
 - Return preparation integration tests covering:
   - data extraction
   - entry regeneration
   - rounding and calculated boxes
 - Submission integration tests covering receipt persistence and state transition.
 - Strict money formatting/validation test coverage for HMRC submit payload constraints.
-- Obligation sync behavior with environment-specific date override behavior documented and tested.
 
 ## Required Test Categories For New Changes
 1. Unit tests for pure logic (mapping, calculations, parsing, validation).
