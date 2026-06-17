@@ -4,8 +4,24 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import getdate
+from unittest.mock import patch
+
+from frappe.exceptions import ValidationError
+
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligation
 from making_tax_digital.making_tax_digital.doctype.mtd_vat_return.mtd_vat_return import MTDVATReturn, VATReturnStatus
+
+ENRICHED_SUBMIT_RESPONSE = {
+    "processingDate": "2026-06-15",
+    "paymentIndicator": "DD",
+    "formBundleNumber": "782583240259",
+    "chargeRefNumber": "charge-ref",
+    "receiptFieldsFromHmrcResponseHeaders": {
+        "receiptId": "receipt-1",
+        "receiptTimestamp": "2026-06-15T10:00:00Z",
+        "correlationId": "corr-1",
+    },
+}
 
 
 class TestMTDVATReturn(FrappeTestCase):
@@ -328,3 +344,102 @@ class TestMTDVATReturn(FrappeTestCase):
         self.assertEqual(before.status, after.status)               # Status is same
         self.assertTrue(changed)                                    # Should report that something changed
         self.compare_vat_return_and_hmrc_obligation_without_status_field(after, hmrc_obligation_updated_received_date)
+
+    def _create_prepared_return(self, period_key="26T1"):
+        frappe.db.set_value("Company", self.company, "tax_id", "123456789")
+        return frappe.get_doc(
+            {
+                "doctype": "MTD VAT Return",
+                "company": self.company,
+                "period_key": period_key,
+                "status": VATReturnStatus.RETURN_PREPARED.value,
+                "start": "2026-01-01",
+                "end": "2026-03-31",
+                "due": "2026-05-07",
+                "source_json": "{}",
+                "vat_due_sales": 100.0,
+                "vat_due_acquisitions": 0.0,
+                "total_vat_due": 100.0,
+                "vat_reclaimed_curr_period": 0.0,
+                "net_vat_due": 100.0,
+                "total_value_sales_ex_vat": 500.0,
+                "total_value_purchases_ex_vat": 0.0,
+                "total_value_goods_supplied_ex_vat": 0.0,
+                "total_acquisitions_ex_vat": 0.0,
+            }
+        ).insert(ignore_permissions=True)
+
+    @patch(
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+    )
+    def test_when_send_vat_return_to_hmrc_succeeds_then_status_and_receipt_fields_are_updated(
+        self, mock_submit_hmrc_vat_return
+    ):
+        mock_submit_hmrc_vat_return.return_value = ENRICHED_SUBMIT_RESPONSE
+        doc = self._create_prepared_return()
+
+        doc.send_vat_return_to_hmrc()
+        doc.reload()
+
+        self.assertEqual(doc.docstatus, 1)
+        self.assertEqual(doc.status, VATReturnStatus.SENT_TO_HMRC.value)
+        self.assertEqual(doc.correlation_id, "corr-1")
+        self.assertEqual(doc.receipt_id, "receipt-1")
+        self.assertEqual(doc.receipt_timestamp, "2026-06-15T10:00:00Z")
+        self.assertEqual(doc.processing_date, "2026-06-15")
+        self.assertEqual(doc.form_bundle_number, "782583240259")
+        self.assertEqual(doc.payment_indicator, "DD")
+        self.assertEqual(doc.charge_ref_number, "charge-ref")
+        self.assertEqual(
+            frappe.parse_json(doc.submission_receipt_json), ENRICHED_SUBMIT_RESPONSE
+        )
+
+    def test_when_send_vat_return_to_hmrc_called_with_invalid_status_then_submission_is_blocked(
+        self,
+    ):
+        doc = self._create_prepared_return(period_key="26T2")
+        doc.status = VATReturnStatus.OPEN.value
+        doc.save(ignore_permissions=True)
+
+        with self.assertRaises(ValidationError) as context:
+            doc.send_vat_return_to_hmrc()
+
+        self.assertIn("Return can only be sent to HMRC once it is prepared.", str(context.exception))
+
+    @patch(
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+    )
+    def test_when_send_vat_return_to_hmrc_fails_then_status_is_unchanged(
+        self, mock_submit_hmrc_vat_return
+    ):
+        mock_submit_hmrc_vat_return.side_effect = ValidationError(
+            "hmrc.not_connected: HMRC is not connected for this VRN."
+        )
+        doc = self._create_prepared_return(period_key="26T3")
+
+        with self.assertRaises(ValidationError):
+            doc.send_vat_return_to_hmrc()
+
+        doc.reload()
+        self.assertEqual(doc.docstatus, 0)
+        self.assertEqual(doc.status, VATReturnStatus.RETURN_PREPARED.value)
+        self.assertIsNone(doc.submission_receipt_json)
+
+    @patch(
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+    )
+    def test_when_send_vat_return_to_hmrc_succeeds_then_submission_receipt_json_includes_receipt_object(
+        self, mock_submit_hmrc_vat_return
+    ):
+        mock_submit_hmrc_vat_return.return_value = ENRICHED_SUBMIT_RESPONSE
+        doc = self._create_prepared_return(period_key="26T4")
+
+        doc.send_vat_return_to_hmrc()
+        doc.reload()
+
+        receipt_json = frappe.parse_json(doc.submission_receipt_json)
+        self.assertIn("receiptFieldsFromHmrcResponseHeaders", receipt_json)
+        self.assertEqual(
+            receipt_json["receiptFieldsFromHmrcResponseHeaders"]["receiptId"],
+            "receipt-1",
+        )

@@ -315,7 +315,7 @@
     }
 
     getRequestBody(apiKey) {
-      const defaultBody = { company_name: this.companyName, run_in_hmrc_sandbox: true };
+      const defaultBody = { company_name: this.companyName };
 
       switch (apiKey) {
         case "check-vat":
@@ -462,7 +462,7 @@
         try {
           await frappe.call({
             method: "making_tax_digital.api.mtd.vat.get_fraud_prevention_header_feedback",
-            args: { company_name: companyName, run_in_hmrc_sandbox: true },
+            args: { company_name: companyName },
             callback: function (response) {
               validationOutput.textContent = JSON.stringify(response.message, null, 2);
             },

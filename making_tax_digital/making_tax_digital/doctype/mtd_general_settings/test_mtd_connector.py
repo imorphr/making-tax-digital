@@ -1,4 +1,5 @@
 import base64
+import uuid
 from unittest.mock import Mock, patch
 
 import frappe
@@ -56,6 +57,17 @@ class TestMTDConnector(FrappeTestCase):
         response.json.return_value = payload or {}
         return response
 
+    def _create_company_with_vrn(self, tax_id: str | None) -> str:
+        company = f"Test MTD Connector Company {uuid.uuid4()}"
+        frappe.db.sql(
+            """
+            INSERT INTO `tabCompany` (name, company_name, default_currency, country, tax_id, creation, modified)
+            VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
+            """,
+            (company, company, "GBP", "United Kingdom", tax_id),
+        )
+        return company
+
     def test_when_connector_url_has_api_prefix_then_url_helper_does_not_duplicate_api_prefix(self):
         base = "https://connector.example.com/api/v1/"
         urls = MTDConnectorURLs(base)
@@ -63,6 +75,38 @@ class TestMTDConnector(FrappeTestCase):
         self.assertEqual(
             urls.api_url("/api/v1/plans"),
             "https://connector.example.com/api/v1/plans",
+        )
+
+    def test_when_building_hmrc_connection_status_url_then_vrn_is_included_in_path(self):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.hmrc_vat_connection_status("123456789"),
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/connection-status",
+        )
+
+    def test_when_building_hmrc_oauth_start_url_then_vrn_is_included_in_path(self):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.hmrc_vat_oauth_start("123456789"),
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/oauth/start",
+        )
+
+    def test_when_building_hmrc_obligations_url_then_vrn_is_included_in_path(self):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.hmrc_vat_obligations("123456789"),
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/obligations",
+        )
+
+    def test_when_building_hmrc_returns_url_then_vrn_is_included_in_path(self):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.hmrc_vat_returns("123456789"),
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/returns",
         )
 
     def test_when_building_jwt_then_payload_contains_connector_claims(self):
@@ -375,6 +419,405 @@ class TestMTDConnector(FrappeTestCase):
 
         self.assertEqual(result["status"], "ACTIVE")
         self.assertEqual(mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token")
+
+    def test_when_hmrc_connection_status_is_fetched_then_backend_signs_oauth_read_jwt(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            payload={"vrn": "123456789", "connected": True}
+        )
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ) as mock_build_jwt, patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = mtd_connector.get_hmrc_connection_status(company=company)
+
+        self.assertTrue(result["connected"])
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="oauth.read",
+        )
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/connection-status",
+        )
+        self.assertEqual(
+            mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token"
+        )
+
+    def test_when_company_has_no_vrn_then_hmrc_connection_status_is_not_connected(self):
+        company = self._create_company_with_vrn(None)
+
+        result = mtd_connector.get_hmrc_connection_status(company=company)
+
+        self.assertEqual(result, {"vrn": None, "connected": False})
+
+    def test_when_connector_config_is_incomplete_then_hmrc_connection_status_is_not_connected(
+        self,
+    ):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+        )
+
+        result = mtd_connector.get_hmrc_connection_status(company=company)
+
+        self.assertEqual(result, {"vrn": "123456789", "connected": False})
+
+    def test_when_hmrc_oauth_is_started_then_backend_signs_oauth_manage_jwt(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            payload={
+                "authorization_url": "https://test-api.service.hmrc.gov.uk/oauth/authorize?state=abc",
+                "oauth_session_id": "oauth_01JABC",
+                "expires_at": "2026-06-15T12:15:00Z",
+            }
+        )
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ) as mock_build_jwt, patch(
+            "requests.request", return_value=response
+        ) as mock_request, patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector._company_mtd_setting_redirect_url",
+            return_value="https://acme.example.com/app/company-mtd-setting/Test%20Company",
+        ):
+            result = mtd_connector.start_hmrc_oauth(company=company)
+
+        self.assertEqual(
+            result["authorization_url"],
+            "https://test-api.service.hmrc.gov.uk/oauth/authorize?state=abc",
+        )
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="oauth.manage",
+        )
+        self.assertEqual(mock_request.call_args.args[0], "POST")
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/oauth/start",
+        )
+        request_body = mock_request.call_args.kwargs["json"]
+        self.assertEqual(
+            request_body["redirect_url"],
+            "https://acme.example.com/app/company-mtd-setting/Test%20Company",
+        )
+        self.assertEqual(
+            request_body["scope"],
+            "read:vat write:vat read:vat-registered-companies",
+        )
+        self.assertEqual(
+            mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token"
+        )
+
+    def test_when_company_has_no_vrn_then_start_hmrc_oauth_raises_validation_error(self):
+        company = self._create_company_with_vrn(None)
+
+        with self.assertRaises(ValidationError) as context:
+            mtd_connector.start_hmrc_oauth(company=company)
+
+        self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
+
+    def test_when_hmrc_obligations_are_fetched_then_backend_signs_vat_read_jwt(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            payload={
+                "obligations": [
+                    {
+                        "periodKey": "26A1",
+                        "start": "2026-01-01",
+                        "end": "2026-03-31",
+                        "due": "2026-05-07",
+                        "status": "O",
+                    }
+                ]
+            }
+        )
+        mock_builder = Mock()
+        mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
+        mock_builder.build.return_value = {
+            "Gov-Client-Connection-Method": "WEB_APP_VIA_SERVER"
+        }
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ) as mock_build_jwt, patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            return_value=mock_builder,
+        ), patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = mtd_connector.fetch_hmrc_obligations(
+                company, "2026-01-01", "2026-03-31"
+            )
+
+        self.assertEqual(len(result["obligations"]), 1)
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="vat.read",
+        )
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/obligations",
+        )
+        self.assertEqual(
+            mock_request.call_args.kwargs["params"],
+            {"from": "2026-01-01", "to": "2026-03-31"},
+        )
+        request_headers = mock_request.call_args.kwargs["headers"]
+        self.assertEqual(request_headers["Authorization"], "Bearer jwt-token")
+        self.assertEqual(
+            request_headers["Gov-Client-Connection-Method"], "WEB_APP_VIA_SERVER"
+        )
+
+    def test_when_company_has_no_vrn_then_fetch_hmrc_obligations_raises_validation_error(
+        self,
+    ):
+        company = self._create_company_with_vrn(None)
+
+        with self.assertRaises(ValidationError) as context:
+            mtd_connector.fetch_hmrc_obligations(company, "2026-01-01", "2026-03-31")
+
+        self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
+
+    def test_when_obligations_request_fails_then_connector_error_is_surfaced(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            status_code=409,
+            payload={
+                "error": {
+                    "code": "hmrc.not_connected",
+                    "message": "HMRC is not connected for this VRN.",
+                }
+            },
+        )
+        mock_builder = Mock()
+        mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
+        mock_builder.build.return_value = {}
+
+        with patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            return_value=mock_builder,
+        ), patch("requests.request", return_value=response), self.assertRaises(
+            ValidationError
+        ) as context:
+            mtd_connector.fetch_hmrc_obligations(company, "2026-01-01", "2026-03-31")
+
+        self.assertIn(
+            "hmrc.not_connected: HMRC is not connected for this VRN.",
+            str(context.exception),
+        )
+
+    def test_when_hmrc_vat_return_is_submitted_then_backend_signs_vat_submit_jwt(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        return_data = {
+            "periodKey": "26A1",
+            "vatDueSales": 100.0,
+            "vatDueAcquisitions": 0.0,
+            "totalVatDue": 100.0,
+            "vatReclaimedCurrPeriod": 0.0,
+            "netVatDue": 100.0,
+            "totalValueSalesExVAT": 500.0,
+            "totalValuePurchasesExVAT": 0.0,
+            "totalValueGoodsSuppliedExVAT": 0.0,
+            "totalAcquisitionsExVAT": 0.0,
+            "finalised": True,
+        }
+        enriched_response = {
+            "formBundleNumber": "782583240259",
+            "receiptFieldsFromHmrcResponseHeaders": {
+                "receiptId": "receipt-1",
+                "receiptTimestamp": "2026-06-15T10:00:00Z",
+                "correlationId": "corr-1",
+            },
+        }
+        response = self._mock_response(payload=enriched_response)
+        mock_builder = Mock()
+        mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
+        mock_builder.build.return_value = {
+            "Gov-Client-Connection-Method": "WEB_APP_VIA_SERVER"
+        }
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ) as mock_build_jwt, patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            return_value=mock_builder,
+        ), patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = mtd_connector.submit_hmrc_vat_return(company, return_data)
+
+        self.assertEqual(result, enriched_response)
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="vat.submit",
+        )
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/hmrc/vat/123456789/returns",
+        )
+        self.assertEqual(mock_request.call_args.kwargs["json"], return_data)
+        request_headers = mock_request.call_args.kwargs["headers"]
+        self.assertEqual(request_headers["Authorization"], "Bearer jwt-token")
+        self.assertEqual(
+            request_headers["Gov-Client-Connection-Method"], "WEB_APP_VIA_SERVER"
+        )
+
+    def test_when_company_has_no_vrn_then_submit_hmrc_vat_return_raises_validation_error(
+        self,
+    ):
+        company = self._create_company_with_vrn(None)
+
+        with self.assertRaises(ValidationError) as context:
+            mtd_connector.submit_hmrc_vat_return(
+                company,
+                {
+                    "periodKey": "26A1",
+                    "vatDueSales": 0.0,
+                    "vatDueAcquisitions": 0.0,
+                    "totalVatDue": 0.0,
+                    "vatReclaimedCurrPeriod": 0.0,
+                    "netVatDue": 0.0,
+                    "totalValueSalesExVAT": 0.0,
+                    "totalValuePurchasesExVAT": 0.0,
+                    "totalValueGoodsSuppliedExVAT": 0.0,
+                    "totalAcquisitionsExVAT": 0.0,
+                    "finalised": True,
+                },
+            )
+
+        self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
+
+    def test_when_submit_request_fails_then_connector_error_is_surfaced(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            status_code=409,
+            payload={
+                "error": {
+                    "code": "hmrc.not_connected",
+                    "message": "HMRC is not connected for this VRN.",
+                }
+            },
+        )
+        mock_builder = Mock()
+        mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
+        mock_builder.build.return_value = {}
+
+        with patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            return_value=mock_builder,
+        ), patch("requests.request", return_value=response), self.assertRaises(
+            ValidationError
+        ) as context:
+            mtd_connector.submit_hmrc_vat_return(
+                company,
+                {
+                    "periodKey": "26A1",
+                    "vatDueSales": 0.0,
+                    "vatDueAcquisitions": 0.0,
+                    "totalVatDue": 0.0,
+                    "vatReclaimedCurrPeriod": 0.0,
+                    "netVatDue": 0.0,
+                    "totalValueSalesExVAT": 0.0,
+                    "totalValuePurchasesExVAT": 0.0,
+                    "totalValueGoodsSuppliedExVAT": 0.0,
+                    "totalAcquisitionsExVAT": 0.0,
+                    "finalised": True,
+                },
+            )
+
+        self.assertIn(
+            "hmrc.not_connected: HMRC is not connected for this VRN.",
+            str(context.exception),
+        )
+
+    def test_when_hmrc_connection_status_request_fails_then_not_connected_is_returned(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            status_code=403,
+            payload={
+                "error": {
+                    "code": "subscription.status_forbidden",
+                    "message": "Subscription is not active",
+                }
+            },
+        )
+
+        with patch("requests.request", return_value=response):
+            result = mtd_connector.get_hmrc_connection_status(company=company)
+
+        self.assertEqual(result, {"vrn": "123456789", "connected": False})
 
     def test_when_connector_config_is_incomplete_then_subscription_status_is_unknown(self):
         self._set_settings(

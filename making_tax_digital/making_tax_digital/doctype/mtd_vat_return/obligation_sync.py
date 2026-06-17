@@ -4,9 +4,9 @@ from datetime import date, timedelta
 import frappe
 from frappe.utils import now_datetime, get_datetime, get_url
 
-from making_tax_digital.api.mtd.utils import to_bool
-from making_tax_digital.api.mtd.vat import HMRCVATClient
-from making_tax_digital.hmrc_config import HMRCConfigFactory
+from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+    fetch_hmrc_obligations,
+)
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import (
     get_obligation_sync_settings,
     update_last_sync_timestamp
@@ -41,7 +41,7 @@ def sync_obligations_for_all_companies():
     obligation_sync_settings = get_obligation_sync_settings()
     sync_range = get_date_range_for_obligation_sync(obligation_sync_settings)
     company_names = frappe.get_all("Company", pluck="name")
-    company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company", "mtd_connection"])
+    company_mtd_settings = frappe.get_all("Company MTD Setting", fields=["name", "company"])
     companies_with_mtd_setting = {setting.company for setting in company_mtd_settings}
     companies_without_mtd_setting = [company for company in company_names if company not in companies_with_mtd_setting]
 
@@ -91,23 +91,16 @@ def sync_obligations_for_all_companies():
 #TODO: Question: If at our end status is "Fulfilled" and in hmrc sync we get status as "Open" then?
 #Like hmrc reverted the status from the last sync
 def sync_obligations_for_company(company: str, from_date: date, to_date: date) -> bool:
+
     # # TODO: HMRC test api works for particular date range only. So folloeing hard coding is done for testing
     # from_date = date(2017, 1, 25)
     # to_date = date(2018, 1, 1)
 
     change_found = False
-    # TODO: better if hmrc_client.fetch_obligations take date objects
-    from_date = from_date.strftime("%Y-%m-%d")
-    to_date = to_date.strftime("%Y-%m-%d")
+    from_date_str = from_date.strftime("%Y-%m-%d")
+    to_date_str = to_date.strftime("%Y-%m-%d")
 
-    # - Debug Purpose - Start -
-    if not HMRCConfigFactory().is_production_environment():
-        from_date = date(2018, 1, 1)
-        to_date = date(2019, 1, 1)
-    # - Debug Purpose - end -
-
-    hmrc_client = HMRCVATClient(company)
-    response = hmrc_client.fetch_obligations(from_date, to_date)
+    response = fetch_hmrc_obligations(company, from_date_str, to_date_str)
     obligations = response.get("obligations") if response else []
     for ob in obligations:
         updated = MTDVATReturn.sync_from_hmrc_obligation(company, ob)

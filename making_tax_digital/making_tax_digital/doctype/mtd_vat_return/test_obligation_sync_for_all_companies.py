@@ -19,7 +19,7 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
         frappe.db.set_single_value("MTD General Settings", "show_sync_warning_after_days", show_sync_warning_after_days)
         return get_obligation_sync_settings()
     
-    def create_company_and_setting(self, company_name, mtd_connection):
+    def create_company_and_setting(self, company_name):
         self.create_mtd_general_setting(None, None, None)
 
         # Insert Company directly via SQL to avoid side effects
@@ -28,22 +28,11 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
             VALUES (%s, %s, %s, %s, NOW(), NOW())
         """, (company_name, company_name, "GBP", "United Kingdom"))
 
-        # Create Connected App if needed
-        connection_doc = frappe.get_doc({
-            "doctype": "Connected App",
-            "provider_name": mtd_connection,
-            "base_url": "https://test.uk",
-            "grant_type": "authorization_code",
-            "client_id": "client-id",
-            "client_secret": "client-secret"
-        }).insert(ignore_permissions=True)
-
         # Insert Company MTD Setting
         frappe.get_doc({
             "doctype": "Company MTD Setting",
             "company": company_name,
             "vat_scheme": "Annual Accounting",
-            "mtd_connection": connection_doc.name
         }).insert(ignore_permissions=True)
 
     def test_should_sync_obligations_when_last_sync_is_none_should_return_true(self):

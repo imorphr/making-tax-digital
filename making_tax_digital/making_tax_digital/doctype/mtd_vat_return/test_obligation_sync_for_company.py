@@ -25,32 +25,20 @@ class TestObligationSyncForCompany(FrappeTestCase):
             VALUES (%s, %s, %s, %s, NOW(), NOW())
         """, (self.company, self.company, "GBP", "United Kingdom"))
 
-        # Create Connected App
-        self.connection_id = frappe.get_doc({
-            "doctype": "Connected App",
-            "provider_name": self.connection_name,
-            "base_url": "https://test-api.service.hmrc.gov.uk",
-            "grant_type": "authorization_code",
-            "client_id": "dummy-client-id",
-            "client_secret": "dummy-client-secret"
-        }).insert(ignore_permissions=True)
-
         # Create Company MTD Setting
         frappe.get_doc({
             "doctype": "Company MTD Setting",
             "company": self.company,
             "vat_scheme": "Annual Accounting",
-            "mtd_connection": self.connection_id,
             "obligation_sync_frequency_in_days": 1,
             "obligation_sync_lookback_years": 2
         }).insert(ignore_permissions=True)
 
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_should_insert_new_obligation(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_should_insert_new_obligation(self, mock_fetch):
         period_key = "25B1"
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [{
                 "periodKey": period_key,
                 "start": "2025-01-01",
@@ -70,8 +58,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(doc.period_key, period_key)
         self.assertTrue(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_existing_status_open_and_fetched_status_fulfilled_should_result_in_update(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_existing_status_open_and_fetched_status_fulfilled_should_result_in_update(self, mock_fetch):
         period_key = "26B2"
         # HMRC Obligation
         obligation_item = {
@@ -96,8 +84,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC now returns updated status "F"
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
         docname = f"{self.company}-{period_key}"
@@ -113,8 +100,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertIn('"status": "F"', doc.source_json)
         self.assertTrue(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_existing_obligation_has_same_status_should_result_in_no_update(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_existing_obligation_has_same_status_should_result_in_no_update(self, mock_fetch):
         period_key = "25B3"
         # HMRC Obligation
         obligation_item = {
@@ -137,8 +124,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC returns the same status
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
 
@@ -156,8 +142,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(after_modified, before_modified)
         self.assertFalse(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_status_is_return_prepared_should_not_override_it_with_hmrc_status_open(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_status_is_return_prepared_should_not_override_it_with_hmrc_status_open(self, mock_fetch):
         period_key = "26B4"
         #HMRC Obligation
         obligation_item = {
@@ -180,8 +166,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC returns the "Open" status
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
 
@@ -199,8 +184,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(after_modified, before_modified)
         self.assertFalse(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_not_override_it_with_hmrc_status_open(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_not_override_it_with_hmrc_status_open(self, mock_fetch):
         period_key = "26B5"
         #HMRC Obligation
         obligation_item = {
@@ -223,8 +208,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC returns the "Open" status
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
 
@@ -242,8 +226,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(after_modified, before_modified)
         self.assertFalse(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_status_is_return_prepared_should_override_it_with_hmrc_status_fulfilled(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_status_is_return_prepared_should_override_it_with_hmrc_status_fulfilled(self, mock_fetch):
         period_key = "26B6"
         #HMRC Obligation
         obligation_item = {
@@ -267,8 +251,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC returns the "Fulfilled" status
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
 
@@ -281,8 +264,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(after.status, "Fulfilled")
         self.assertTrue(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_override_it_with_hmrc_status_fulfilled(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_status_is_sent_to_hmrc_should_override_it_with_hmrc_status_fulfilled(self, mock_fetch):
         period_key = "26B7"
         #HMRC Obligation
         obligation_item = {
@@ -306,8 +289,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         }).insert(ignore_permissions=True)
 
         # HMRC returns the "Fulfilled" status
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item]
         }
 
@@ -320,8 +302,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(after.status, "Fulfilled")
         self.assertTrue(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_multiple_obligations_with_mixed_states_should_process_each_correctly(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_multiple_obligations_with_mixed_states_should_process_each_correctly(self, mock_fetch):
         # HMRC Obligations
         obligation_p1 = {
                     "periodKey": "P1",
@@ -369,8 +351,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
             "source_json": frappe.as_json(obligation_p2)
         }).insert(ignore_permissions=True)
 
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [
                 obligation_p1,      # Will be skipped
                 obligation_p2,      # Will be updated
@@ -402,8 +383,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
 
         self.assertTrue(changed)
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_due_date_changes_even_if_status_same_should_update_db_vat_return_record(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_due_date_changes_even_if_status_same_should_update_db_vat_return_record(self, mock_fetch):
         period_key = "25B8"
         # Initial obligation
         original_due_date = "2026-01-15"
@@ -437,8 +418,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         obligation_item_updated = obligation_item_initial.copy()
         obligation_item_updated["due"] = updated_due_date
 
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item_updated]
         }
 
@@ -452,8 +432,8 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertTrue(changed)                                    # Should report that something changed
         self.assertEqual(after.source_json, frappe.as_json(obligation_item_updated))
 
-    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient")
-    def test_sync_obligations_for_company_when_received_date_changes_even_if_status_same_should_update_db_vat_return_record(self, MockClient):
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_sync_obligations_for_company_when_received_date_changes_even_if_status_same_should_update_db_vat_return_record(self, mock_fetch):
         period_key = "25B9"
         # Initial obligation
         updated_received_date = "2026-01-20"
@@ -486,8 +466,7 @@ class TestObligationSyncForCompany(FrappeTestCase):
         obligation_item_updated = obligation_item_initial_without_received_date.copy()
         obligation_item_updated["received"] = updated_received_date
 
-        mock_client = MockClient.return_value
-        mock_client.fetch_obligations.return_value = {
+        mock_fetch.return_value = {
             "obligations": [obligation_item_updated]
         }
 

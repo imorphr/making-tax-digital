@@ -4,9 +4,8 @@
 Track known functional and quality gaps that should be addressed in upcoming implementation cycles.
 
 ## Functional Gaps
-1. Token liveness validation is incomplete and needs robust expiry-aware checks. Looks like frappe connected app is already doing this. But still need to verify.
+1. Remaining HMRC VAT routes (fetch return, check-vrn, liabilities, payments, penalties) still use direct HMRC client paths; migrate to mtd_connector per [11-hmrc-connector-vat-proxy.md](11-hmrc-connector-vat-proxy.md).
 2. HMRC submit payload formatting constraints (especially numeric precision and whole-number rules) need stricter enforcement.
-3. Obligation sync contains development-environment-specific date override behavior that should be explicitly controlled.
 
 ## Test Coverage Gaps
 1. Placeholder doctype tests should be converted into behavior-focused tests:
@@ -17,8 +16,13 @@ Track known functional and quality gaps that should be addressed in upcoming imp
 2. Add stronger integration coverage for:
    - return preparation data lineage and regeneration
    - submission receipt persistence and state transitions
-   - sync behavior across partial company failures
+   - sync behavior across partial company failures with real connector error codes
+
+## Resolved (recent)
+- Obligation sync development-environment date override — removed; sync uses `obligation_sync_lookback_years` only.
+- Obligation fetch via direct HMRC — replaced with `fetch_hmrc_obligations` through mtd_connector.
+- VAT return submit via direct HMRC — replaced with `submit_hmrc_vat_return` through mtd_connector.
+- HMRC auth via Frappe Connected App — replaced with mtd_connector OAuth and connection-status APIs.
 
 ## Tracking Rule
 - When a gap is resolved, update this file and add corresponding acceptance tests under the relevant test suites.
-

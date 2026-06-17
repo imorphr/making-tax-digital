@@ -1,39 +1,49 @@
 # HMRC Auth Spec
 
 ## Objective
-Provide secure, predictable access to HMRC APIs via Frappe Connected App per company.
+Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connector` service. Frappe holds site connector configuration and per-company VRN mapping; the connector owns HMRC OAuth tokens and refresh.
 
 ## Current Modules
-- `making_tax_digital/install.py`
-- `making_tax_digital/hmrc_config.py`
-- `making_tax_digital/api/mtd/auth.py`
+- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py`
+- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.py`
 - `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.py`
+- `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.js`
+
+## Related Specs
+- [11-hmrc-connector-vat-proxy.md](11-hmrc-connector-vat-proxy.md) — connector VAT proxy routes, JWT scopes, fraud headers
+- [10-mtd-connector-subscription.md](10-mtd-connector-subscription.md) — site subscription and connector keys
 
 ## Functional Requirements
-1. App install must ensure an `MTD` Connected App exists with environment-appropriate endpoints and scopes.
-2. Each company must map to exactly one `Connected App` through `Company MTD Setting.mtd_connection`.
-3. OAuth initiation must require both `company_name` and `success_uri`.
-4. HMRC access token retrieval must be non-public and derived from Connected App token cache.
-5. Token liveness must be validated before use; expired/inactive token must be treated as unavailable.
-6. HMRC API calls must fail with actionable user-facing errors when token is missing or invalid.
+1. Site connector configuration (URL, tenant ID, plan ID, signing keys) must be complete before HMRC VAT proxy calls.
+2. Each company VRN is resolved from `Company.tax_id`; connector does not store company codes.
+3. HMRC OAuth is started via connector `POST /api/v1/hmrc/vat/{vrn}/oauth/start` (JWT scope `oauth.manage`).
+4. HMRC connection status is read via connector `GET /api/v1/hmrc/vat/{vrn}/connection-status` (JWT scope `oauth.read`).
+5. Connection status UI on `Company MTD Setting` must show **Connected** / **Not Connected** from live connector state.
+6. When not connected, the form must offer **Connect HMRC**; when connected, **Reconnect HMRC** (same OAuth start flow).
+7. HMRC access tokens must never be stored in Frappe; connector encrypts tokens in `hmrc_token_store`.
+8. Protected HMRC VAT calls must fail with actionable connector error codes/messages when the VRN is not connected, not entitled, or subscription is inactive.
 
 ## Extension Guidance
-1. Add new HMRC endpoint integrations in the HMRC integration layer and reuse the shared HTTP client abstraction.
-2. Keep HMRC response shaping and API error translation centralized in the HTTP client path, not duplicated in callers.
-3. Expose only explicit client entry points as whitelisted APIs.
+1. Add new HMRC VAT proxy integrations in `mtd_connector.py` and reuse `MTDConnectorHTTPClient`, JWT helpers, and `_build_hmrc_vat_jwt_headers`.
+2. Keep connector response shaping and error translation centralized in `MTDConnectorHTTPClient`, not duplicated in callers.
+3. Expose only explicit client entry points as whitelisted APIs where browser access is required.
 
 ## Security Considerations
-1. Never expose raw access-token retrieval as a public API endpoint.
-2. Any protected HMRC call must verify usable token availability before request execution.
-3. Setup and auth errors should be specific but should not leak secret values.
+1. Never expose connector private keys, raw JWTs, or HMRC access tokens to the browser.
+2. All connector HMRC VAT calls that require authentication must be signed on the Frappe backend.
+3. Fraud-prevention `Gov-*` headers for VAT proxy calls are built server-side via `FraudPreventionHeaderBuilderFactory` and forwarded to the connector.
+4. Auth and setup errors should be specific but must not leak secret values.
 
 ## Edge Cases
 - Company exists but has no `Company MTD Setting`.
-- `Company MTD Setting` exists but no `mtd_connection`.
-- Token cache row exists but token is expired, malformed, or unreadable.
+- Company has no `tax_id` (VRN).
+- Connector config incomplete or subscription not `ACTIVE` / `UNDER_GRACE_PERIOD`.
+- VRN not entitled under subscription `quantity` (`403 auth.vrn_forbidden`).
+- Token row missing (`409 hmrc.not_connected`) or permanent refresh failure (`503 hmrc.token_refresh_failed`).
 
 ## Acceptance Criteria
-1. `has_alive_mtd_auth_token` returns `false` when token is absent or expired.
-2. Protected HMRC calls do not proceed with stale tokens.
-3. Error messages clearly indicate whether setup issue is company mapping, connection config, or token state.
-4. Production vs development endpoints are selected only from centralized HMRC config.
+1. `get_hmrc_connection_status` returns `connected: true/false` from connector token-store probe.
+2. `start_hmrc_oauth` returns an HMRC `authorization_url` for browser redirect.
+3. VAT proxy calls use JWT with the scope required by the connector route and include fraud-prevention headers.
+4. Error messages surface connector `code` and `message` without exposing secrets.
+5. Company MTD Setting UI reflects live connection status and offers Connect / Reconnect actions appropriately.

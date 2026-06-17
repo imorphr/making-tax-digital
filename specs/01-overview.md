@@ -9,12 +9,12 @@ Use this guide when changing behavior, adding features, or generating specs.
   - HMRC environment selection (sandbox vs production)
   - App installation defaults and required records
 - Authentication and authorization:
-  - Connected App OAuth initiation
-  - Company-level MTD connection mapping
-  - Access-token retrieval and validity checks
+  - MTD Connector subscription and site signing keys
+  - HMRC OAuth via mtd_connector per company VRN
+  - Live HMRC connection status on Company MTD Setting
 - HMRC integration:
-  - VAT API endpoint calls
-  - Request/response handling and error translation
+  - VAT API calls via mtd_connector proxy (obligations and submit implemented; others pending)
+  - Connector request/response handling and error translation
 - Fraud prevention compliance:
   - Client/vendor header construction
   - IP-chain/public-IP resolution
@@ -32,9 +32,9 @@ Use this guide when changing behavior, adding features, or generating specs.
   - Form/list/report actions for sync, prepare, submit, and review flows
 
 ## Core Business Flow
-1. Connect company to HMRC using Frappe Connected App.
+1. Subscribe the site to mtd_connector and connect each company VRN to HMRC via connector OAuth.
 2. Configure company-specific VAT box filters.
-3. Sync VAT obligations from HMRC into local VAT return records.
+3. Sync VAT obligations from mtd_connector into local VAT return records.
 4. Prepare return:
    - Resolve company box filters and apply them box-by-box.
    - Pull GL/invoice data per box.

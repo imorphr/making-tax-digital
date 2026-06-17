@@ -6,7 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "company",
-  "mtd_connection",
+  "hmrc_connection_status",
   "section_break_ohla",
   "vat_scheme",
   "box_setup_section",
@@ -22,13 +22,6 @@
    "options": "Company",
    "reqd": 1,
    "unique": 1
-  },
-  {
-   "fieldname": "mtd_connection",
-   "fieldtype": "Link",
-   "label": "MTD Connection",
-   "options": "Connected App",
-   "reqd": 1
   },
   {
    "fieldname": "box_setup_section",
@@ -60,12 +53,17 @@
    "label": "VAT Scheme",
    "options": "\nAnnual Accounting\nRetail\nExemption",
    "reqd": 1
+  },
+  {
+   "fieldname": "hmrc_connection_status",
+   "fieldtype": "HTML",
+   "label": "HMRC Connection Status"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-12-09 10:26:58.880928",
+ "modified": "2026-06-17 10:02:57.861529",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "Company MTD Setting",
