@@ -65,7 +65,7 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
     def test_sync_obligations_for_all_companies_when_multiple_companies_should_call_child_method_for_each_company(self, mock_sync_fn):
         company_names = ["Company AA 1a984c96", "Company BB 1a984c96", "Company CC 1a984c96"]
         for name in company_names:
-            self.create_company_and_setting(name, f"Conn {name}")
+            self.create_company_and_setting(name)
 
         sync_obligations_for_all_companies()
 
@@ -89,7 +89,7 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
     def test_sync_obligations_for_all_companies_when_called_successfully_should_update_last_obligation_sync_timestamp(self, mock_sync_fn):
         company_names = ["Company DD 1a984c96"]
         for name in company_names:
-            self.create_company_and_setting(name, f"Conn {name}")
+            self.create_company_and_setting(name)
 
         # Record time before sync
         before_sync = now_datetime()
@@ -106,7 +106,7 @@ class TestObligationSyncForAllCompanies(FrappeTestCase):
     def test_sync_obligations_for_all_companies_when_some_companies_missing_mtd_settings_then_return_those_companies_in_response(self, mock_sync_fn):
         configured_company = "Company EE 1a984c96"
         missing_company = "Company FF 1a984c96"
-        self.create_company_and_setting(configured_company, f"Conn {configured_company}")
+        self.create_company_and_setting(configured_company)
 
         frappe.db.sql("""
             INSERT INTO `tabCompany` (name, company_name, default_currency, country, creation, modified)

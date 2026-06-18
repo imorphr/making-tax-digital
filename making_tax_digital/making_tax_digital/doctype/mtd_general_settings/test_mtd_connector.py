@@ -558,7 +558,7 @@ class TestMTDConnector(FrappeTestCase):
         )
         self.assertEqual(
             request_body["scope"],
-            "read:vat write:vat read:vat-registered-companies",
+            "read:vat write:vat",
         )
         self.assertEqual(
             mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token"
@@ -604,7 +604,7 @@ class TestMTDConnector(FrappeTestCase):
         with patch.object(
             MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
         ) as mock_build_jwt, patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch(
             "requests.request", return_value=response
@@ -668,8 +668,10 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
         mock_builder.build.return_value = {}
 
-        with patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch("requests.request", return_value=response), self.assertRaises(
             ValidationError
@@ -722,7 +724,7 @@ class TestMTDConnector(FrappeTestCase):
         with patch.object(
             MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
         ) as mock_build_jwt, patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch(
             "requests.request", return_value=response
@@ -796,8 +798,10 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
         mock_builder.build.return_value = {}
 
-        with patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch("requests.request", return_value=response), self.assertRaises(
             ValidationError
@@ -848,7 +852,7 @@ class TestMTDConnector(FrappeTestCase):
         with patch.object(
             MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
         ) as mock_build_jwt, patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch(
             "requests.request", return_value=response
@@ -890,8 +894,10 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
         mock_builder.build.return_value = {}
 
-        with patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch("requests.request", return_value=response) as mock_request:
             mtd_connector.check_hmrc_vrn(company, "987654321")
@@ -916,8 +922,10 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
         mock_builder.build.return_value = {}
 
-        with patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch("requests.request", return_value=response):
             result = mtd_connector.check_hmrc_vrn(company, "987654321")
@@ -963,8 +971,10 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
         mock_builder.build.return_value = {}
 
-        with patch(
-            "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.FraudPreventionHeaderBuilderFactory.create",
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
             return_value=mock_builder,
         ), patch("requests.request", return_value=response), self.assertRaises(
             ValidationError

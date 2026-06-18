@@ -5,10 +5,13 @@ from urllib.parse import quote
 from making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder import FraudPreventionHeaderBuilder
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import update_latest_mfa_login
 from making_tax_digital.api.mtd.fraud_prevention.server_public_ip_resolver import ServerPublicIPResolver
+from making_tax_digital.install import initialize_multi_factor_header_reference_salt
 
 #TODO: Only positive test cases are written. Negative test cases should be written later.
 class TestFraudPreventionHeaderBuilder(FrappeTestCase):
     def setUp(self):
+        initialize_multi_factor_header_reference_salt()
+
         self.user = "test_user@example.com"
         self.device_id = str(uuid.uuid4())
         self.request_headers = {

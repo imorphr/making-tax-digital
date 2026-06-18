@@ -55,7 +55,6 @@ Helper: `_build_hmrc_vat_jwt_headers` in `mtd_connector.py`.
 ### VAT check VRN
 - Path: `{requester_vrn}` defaults to company VRN when omitted; `{target_vrn}` required (defaults to company VRN in `HMRCVATClient.lookup` when omitted).
 - Response: passthrough HMRC lookup JSON (includes `consultationNumber` when returned).
-- OAuth at connect time must include `read:vat-registered-companies` in `HMRC_OAUTH_SCOPES`.
 
 ## Planned Routes (not yet migrated from direct HMRC)
 - `GET /api/v1/hmrc/vat/{vrn}/returns/{period_key}` — fetch return (`vat.read`)
