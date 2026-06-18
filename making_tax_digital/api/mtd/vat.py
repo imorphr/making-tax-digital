@@ -67,8 +67,6 @@ class HMRCVATClient:
     END_POINT_FETCH_PENALTIES = "/organisations/vat/{vrn}/penalties"
     END_POINT_FETCH_PENALTY_DETAILS = "/organisations/vat/{vrn}/financial-details/{penalty_charge_reference}"
     END_POINT_FETCH_VAT_CUSTOMER_INFORMATION = "/organisations/vat/{vrn}/information"
-    END_POINT_VAT_LOOKUP = "/organisations/vat/check-vat-number/lookup/{target_vrn}"
-    END_POINT_VAT_LOOKUP_WITH_REQUESTER = "/organisations/vat/check-vat-number/lookup/{target_vrn}/{requester_vrn}"
     END_POINT_SANDBOX_HEADER_FEEDBACK = "/test/fraud-prevention-headers/vat-mtd/validation-feedback"
 
     def __init__(self, company_name):
@@ -109,13 +107,14 @@ class HMRCVATClient:
         return self.http_client.get(url)
 
     def lookup(self, target_vat_number=None, requester_vat_numer=None):
-        if not target_vat_number:
-            target_vat_number = self.vrn
-        if requester_vat_numer:
-            url = self.get_endpoint_uri(self.END_POINT_VAT_LOOKUP_WITH_REQUESTER.format(target_vrn=target_vat_number, requester_vrn=requester_vat_numer))
-        else:
-            url = self.get_endpoint_uri(self.END_POINT_VAT_LOOKUP.format(target_vrn=target_vat_number))
-        return self.http_client.get(url, version="2.0")
+        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+            check_hmrc_vrn,
+        )
+
+        target_vrn = target_vat_number or self.vrn
+        kwargs = {"requester_vrn": requester_vat_numer} if requester_vat_numer else {}
+
+        return check_hmrc_vrn(self.company_name, target_vrn, **kwargs)
 
     def fetch_obligations(self, from_date=None, to_date=None, status=None) -> HMRCObligationResponse:
         if status:
@@ -224,8 +223,11 @@ class HMRCVATClient:
         return self.http_client.get(url)
     
     def get_fraud_prevention_header_feedback(self):
-        url = self.get_endpoint_uri(self.END_POINT_SANDBOX_HEADER_FEEDBACK)
-        return self.http_client.get(url, include_fraud_prevention_headers=False)
+        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+            fetch_hmrc_fraud_prevention_header_feedback,
+        )
+
+        return fetch_hmrc_fraud_prevention_header_feedback(self.company_name)
     
     def build_date_query_params(self, from_date=None, to_date=None, extra_params=None):
         params = {}

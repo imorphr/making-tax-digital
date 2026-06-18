@@ -16,7 +16,7 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 ## Functional Requirements
 1. Site connector configuration (URL, tenant ID, plan ID, signing keys) must be complete before HMRC VAT proxy calls.
 2. Each company VRN is resolved from `Company.tax_id`; connector does not store company codes.
-3. HMRC OAuth is started via connector `POST /api/v1/hmrc/vat/{vrn}/oauth/start` (JWT scope `oauth.manage`).
+3. HMRC OAuth is started via connector `POST /api/v1/hmrc/vat/{vrn}/oauth/start` (JWT scope `oauth.manage`) with HMRC scopes `read:vat write:vat read:vat-registered-companies` (required for obligations, returns, and check-vrn).
 4. HMRC connection status is read via connector `GET /api/v1/hmrc/vat/{vrn}/connection-status` (JWT scope `oauth.read`).
 5. Connection status UI on `Company MTD Setting` must show **Connected** / **Not Connected** from live connector state.
 6. When not connected, the form must offer **Connect HMRC**; when connected, **Reconnect HMRC** (same OAuth start flow).
