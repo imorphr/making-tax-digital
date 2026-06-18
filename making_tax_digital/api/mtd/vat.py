@@ -3,13 +3,8 @@ import frappe
 from frappe import _
 
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse, VATReturnSubmissionReceipt
-from making_tax_digital.api.mtd.http_client import HTTPClient
 
 # Whitelisted wrappers
-@frappe.whitelist()
-def say_hello_to_hmrc(company_name: str):
-    return HMRCVATClient(company_name).say_hello()
-
 @frappe.whitelist()
 def lookup_number(company_name: str, target_vat_number: str | None = None, requester_vat_numer: str | None = None):
     return HMRCVATClient(company_name).lookup(target_vat_number, requester_vat_numer)
@@ -21,78 +16,23 @@ def fetch_obligations(company_name: str, from_date: str | None = None, to_date: 
 
 @frappe.whitelist()
 def submit_return(company_name: str, return_data: Dict[str, Any]):
-    # data = frappe.local.form_dict
     return HMRCVATClient(company_name).submit_tax_return(return_data)
-
-@frappe.whitelist()
-def fetch_return(company_name: str, period_key: str):
-    return HMRCVATClient(company_name).fetch_tax_return(period_key)
-
-# from_date and to_date should be in the format of yyyy-MM-DD
-@frappe.whitelist()
-def fetch_liabilities(company_name: str, from_date: str, to_date: str):
-    return HMRCVATClient(company_name).fetch_liabilities(from_date, to_date)
-
-# from_date and to_date should be in the format of yyyy-MM-DD
-@frappe.whitelist()
-def fetch_payments(company_name: str, from_date: str, to_date: str):
-    return HMRCVATClient(company_name).fetch_payments(from_date, to_date)
-
-@frappe.whitelist()
-def fetch_penalties(company_name: str):
-    return HMRCVATClient(company_name).fetch_penalties()
-
-@frappe.whitelist()
-def fetch_penalty_financial_details(company_name: str, penalty_charge_reference: str):
-    return HMRCVATClient(company_name).fetch_penalty_financial_details(penalty_charge_reference)
-
-@frappe.whitelist()
-def fetch_customer_information(company_name: str):
-    return HMRCVATClient(company_name).fetch_customer_information()
 
 @frappe.whitelist()
 def get_fraud_prevention_header_feedback(company_name: str):
     return HMRCVATClient(company_name).get_fraud_prevention_header_feedback()
 
-#TODO: date arguments are taken as string ideally they should be taken as date objects but 
+#TODO: date arguments are taken as string ideally they should be taken as date objects but
 # need to think this, also need to see how frappe is passing dates from client to server
 class HMRCVATClient:
-    # API Endpoints as class-level constants
-    END_POINT_HELLO = "/hello/user"
-    END_POINT_FETCH_OBLIGATIONS = "/organisations/vat/{vrn}/obligations"
-    END_POINT_SUBMIT_VAT_RETURN = "/organisations/vat/{vrn}/returns"
-    END_POINT_FETCH_VAT_RETURN = "/organisations/vat/{vrn}/returns/{period_key}"
-    END_POINT_FETCH_LIABILITIES = "/organisations/vat/{vrn}/liabilities"
-    END_POINT_FETCH_PAYMENTS = "/organisations/vat/{vrn}/payments"
-    END_POINT_FETCH_PENALTIES = "/organisations/vat/{vrn}/penalties"
-    END_POINT_FETCH_PENALTY_DETAILS = "/organisations/vat/{vrn}/financial-details/{penalty_charge_reference}"
-    END_POINT_FETCH_VAT_CUSTOMER_INFORMATION = "/organisations/vat/{vrn}/information"
-    END_POINT_SANDBOX_HEADER_FEEDBACK = "/test/fraud-prevention-headers/vat-mtd/validation-feedback"
-
     def __init__(self, company_name):
-        self.company = self.get_company(company_name)
-        if not self.company:
-            frappe.throw(_("Company not found: {0}").format(company_name))
-        
-        if not self.company.tax_id:
+        company = self.get_company(company_name)
+
+        if not company.tax_id:
             frappe.throw(f"Company {company_name} does not have a valid tax ID (VRN). Please set it in the Company document.")
-        
+
         self.company_name = company_name
-        self.vrn = self.company.tax_id
-        self.http_client = HTTPClient(company_name)
-        self.init_hmrc_config()
-        
-
-    def init_hmrc_config(self):
-        pass
-
-    def get_base_uri(self):
-        return self.hmrc_config.get_base_api_uri()
-    
-    def get_endpoint_uri(self, endpoint):
-        if not endpoint.startswith("/"):
-            endpoint = "/" + endpoint
-        return f"{self.get_base_uri()}{endpoint}"
+        self.vrn = company.tax_id
 
     def get_company(self, company_name):
         if not company_name:
@@ -101,10 +41,6 @@ class HMRCVATClient:
         if not company:
             frappe.throw(_("Company not found: {0}").format(company_name))
         return company
-
-    def say_hello(self):
-        url = self.get_endpoint_uri(self.END_POINT_HELLO)
-        return self.http_client.get(url)
 
     def lookup(self, target_vat_number=None, requester_vat_numer=None):
         from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
@@ -121,7 +57,7 @@ class HMRCVATClient:
             status = status.upper()
             if status not in ("O", "F"):
                 raise ValueError("Invalid status value. Allowed values are 'O' (Open) or 'F' (Fulfilled).")
-        
+
         if (not status or status != "O") and (not from_date or not to_date):
             raise ValueError("Both from_date and to_date are required unless status is 'O'.")
 
@@ -156,7 +92,7 @@ class HMRCVATClient:
         missing_keys = [k for k in required_keys if k not in return_data]
         if missing_keys:
             raise ValueError(f"Missing required keys: {', '.join(missing_keys)}")
-        
+
         # Check for invalid types
         for key, expected_type in required_keys.items():
             value = return_data[key]
@@ -186,59 +122,9 @@ class HMRCVATClient:
 
         return receipt
 
-    def fetch_tax_return(self, period_key):
-        if not period_key:
-            raise ValueError("Period key is required to fetch the VAT return.")
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_VAT_RETURN.format(vrn=self.vrn, period_key=period_key))
-        return self.http_client.get(url)
-
-    def fetch_liabilities(self, from_date, to_date):
-        if not from_date or not to_date:
-            raise ValueError("Both from_date and to_date are required.")
-        
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_LIABILITIES.format(vrn=self.vrn))
-        query_params = self.build_date_query_params(from_date, to_date)
-        return self.http_client.get(url, params=query_params)
-
-    def fetch_payments(self, from_date, to_date):
-        if not from_date or not to_date:
-            raise ValueError("Both from_date and to_date are required.")
-        
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_PAYMENTS.format(vrn=self.vrn))
-        query_params = self.build_date_query_params(from_date, to_date)
-        return self.http_client.get(url, params=query_params)
-
-    def fetch_penalties(self):
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_PENALTIES.format(vrn=self.vrn))
-        return self.http_client.get(url)
-
-    def fetch_penalty_financial_details(self, penalty_charge_reference):
-        if not penalty_charge_reference:
-            raise ValueError("Penalty charge reference is required to fetch penalty financial details.")
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_PENALTY_DETAILS.format(vrn=self.vrn, penalty_charge_reference=penalty_charge_reference))
-        return self.http_client.get(url)
-    
-    def fetch_customer_information(self):
-        url = self.get_endpoint_uri(self.END_POINT_FETCH_VAT_CUSTOMER_INFORMATION.format(vrn=self.vrn))
-        return self.http_client.get(url)
-    
     def get_fraud_prevention_header_feedback(self):
         from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
             fetch_hmrc_fraud_prevention_header_feedback,
         )
 
         return fetch_hmrc_fraud_prevention_header_feedback(self.company_name)
-    
-    def build_date_query_params(self, from_date=None, to_date=None, extra_params=None):
-        params = {}
-        if from_date:
-            params["from"] = from_date
-        if to_date:
-            params["to"] = to_date
-        if extra_params:
-            for k, v in extra_params.items():
-                if v is not None:
-                    params[k] = v
-        return params
-
-
