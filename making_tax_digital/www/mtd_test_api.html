@@ -91,16 +91,9 @@
 <div class="row">
   <!-- Jinja variables -->
   {% set tabs = [
-  ['say-hello', 'Say Hello To MTD'],
   ['check-vat', 'Check VAT'],
   ['get-vat-obligation', 'Get VAT Obligations'],
-  ['submit-return', 'Submit VAT Return'],
-  ['get-vat-return', 'Get VAT Return'],
-  ['get-vat-liabilities', 'Get VAT Liabilities'],
-  ['get-payments', 'Get Payments'],
-  ['get-penalties', 'Get Penalties'],
-  ['get-financial-details', 'Get Financial Details'],
-  ['get-customer-information', 'Get Customer Information']
+  ['submit-return', 'Submit VAT Return']
   ] %}
   <!-- Sidebar -->
   <div class="col-md-3">
@@ -189,38 +182,6 @@
         </div>
       </div>
       {% endif %}
-      {% if tab_id == "get-vat-return" %}
-      <div class="mb-3">
-        <label for="vat-period-key-input" class="form-label">Period Key <span style="color: red">*</span></label>
-        <input type="text" class="form-control mb-2" id="vat-period-key-input" value="A002">
-      </div>
-      {% endif %}
-      {% if tab_id == "get-vat-liabilities" %}
-      <div class="mb-3">
-        <label for="liabilities-from-date" class="form-label">From Date <span style="color: red">*</span></label>
-        <input type="date" class="form-control mb-2" id="liabilities-from-date">
-
-        <label for="liabilities-to-date" class="form-label">To Date <span style="color: red">*</span></label>
-        <input type="date" class="form-control mb-3" id="liabilities-to-date">
-      </div>
-      {% endif %}
-
-      {% if tab_id == "get-payments" %}
-      <div class="mb-3">
-        <label for="payments-from-date" class="form-label">From Date <span style="color: red">*</span></label>
-        <input type="date" class="form-control mb-2" id="payments-from-date">
-
-        <label for="payments-to-date" class="form-label">To Date <span style="color: red">*</span></label>
-        <input type="date" class="form-control mb-3" id="payments-to-date">
-      </div>
-      {% endif %}
-      {% if tab_id == "get-financial-details" %}
-      <div class="mb-3">
-        <label for="penalty-charge-reference" class="form-label">Penalty Charge Reference <span
-            style="color: red">*</span></label>
-        <input type="text" class="form-control mb-2" id="penalty-charge-reference" value="XP123456789012">
-      </div>
-      {% endif %}
 
       <div class="mb-3 gov-test-scenario-wrapper"></div>
 
@@ -263,7 +224,6 @@
       this.companyName = companyName;
 
       this.apiMap = {
-        "say-hello": { url: "say_hello_to_hmrc" },
         "check-vat": { url: "lookup_number" },
         "get-vat-obligation": {
           url: "fetch_obligations",
@@ -278,30 +238,6 @@
           govTestScenarios: ["INVALID_VRN", "INVALID_PERIODKEY", "INVALID_PAYLOAD",
             "DUPLICATE_SUBMISSION", "TAX_PERIOD_NOT_ENDED", "INSOLVENT_TRADER"
           ]
-        },
-        "get-vat-return": {
-          url: "fetch_return",
-          govTestScenarios: ["DATE_RANGE_TOO_LARGE", "INSOLVENT_TRADER"]
-        },
-        "get-vat-liabilities": {
-          url: "fetch_liabilities",
-          govTestScenarios: ["SINGLE_LIABILITY", "MULTIPLE_LIABILITIES", "SINGLE_LIABILITY_2018_19", "MULTIPLE_LIABILITIES_2018_19", "INSOLVENT_TRADER"]
-        },
-        "get-payments": {
-          url: "fetch_payments",
-          govTestScenarios: ["SINGLE_PAYMENT", "MULTIPLE_PAYMENTS", "SINGLE_PAYMENT_2018_19", "MULTIPLE_PAYMENTS_2018_19", "INSOLVENT_TRADER"]
-        },
-        "get-penalties": {
-          url: "fetch_penalties",
-          govTestScenarios: ["NO_PENALTIES", "LATE_SUBMISSION", "LATE_PAYMENT",
-            "MULTIPLE_PENALTIES", "MULTIPLE_LATE_PAYMENT_PENALTIES", "MULTIPLE_LATE_SUBMISSION_PENALTIES",
-            "MULTIPLE_INACTIVE_LATE_SUBMISSION_PENALTIES", "THRESHOLD_LATE_SUBMISSION_PENALTIES",
-            "CHARGE_LATE_SUBMISSION_PENALTIES"]
-        },
-        "get-financial-details": { url: "fetch_penalty_financial_details" },
-        "get-customer-information": {
-          url: "fetch_customer_information",
-          govTestScenarios: ["CUSTOMER_INFO_NOT_FOUND", "NO_EFFECTREGISTRATIONDATE", "NO_FLATRATESCHEME", "NO_EFFECTREGISTRATIONDATE_NO_FRS"]
         }
       };
     }
@@ -340,31 +276,6 @@
           return {
             ...defaultBody,
             return_data: return_data
-          };
-
-        case "get-vat-return":
-          return {
-            ...defaultBody,
-            period_key: document.getElementById("vat-period-key-input").value
-          };
-
-        case "get-vat-liabilities":
-          return {
-            ...defaultBody,
-            from_date: document.getElementById("liabilities-from-date")?.value,
-            to_date: document.getElementById("liabilities-to-date")?.value
-          };
-        case "get-payments":
-          return {
-            ...defaultBody,
-            from_date: document.getElementById("payments-from-date")?.value,
-            to_date: document.getElementById("payments-to-date")?.value
-          };
-
-        case "get-financial-details":
-          return {
-            ...defaultBody,
-            penalty_charge_reference: document.getElementById("penalty-charge-reference")?.value
           };
 
         default:
