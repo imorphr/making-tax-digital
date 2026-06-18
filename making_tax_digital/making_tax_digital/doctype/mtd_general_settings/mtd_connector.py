@@ -219,6 +219,59 @@ def submit_hmrc_vat_return(company: str, return_data: dict[str, Any]) -> dict[st
     )
 
 
+def check_hmrc_vrn(
+    company: str,
+    target_vrn: str,
+    requester_vrn: str | None = None,
+) -> dict[str, Any]:
+    normalized_target = (target_vrn or "").strip()
+    if not normalized_target:
+        frappe.throw(_("Target VRN is required."))
+
+    normalized_requester = (requester_vrn or "").strip() or None
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+
+    return MTDConnectorHTTPClient.get(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_check_vrn(
+            normalized_target, requester_vrn=normalized_requester
+        ),
+        headers=_build_hmrc_vat_jwt_headers(
+            values["private_key"],
+            kid=values["key_id"],
+            tenant_id=values["tenant_id"],
+            plan_id=values["plan_id"],
+            scope="vat.read",
+        ),
+    )
+
+
+def fetch_hmrc_fraud_prevention_header_feedback(company: str) -> dict[str, Any]:
+    vrn = _get_company_vrn(company)
+    if not vrn:
+        frappe.throw(
+            _("Company {0} does not have a valid tax ID (VRN).").format(company)
+        )
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        plan_id=values["plan_id"],
+        scope="vat.read",
+    )
+
+    return MTDConnectorHTTPClient.get(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_fraud_prevention_header_feedback(
+            vrn
+        ),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
 @frappe.whitelist()
 def get_subscription_status() -> dict[str, Any]:
     _assert_has_settings_permission("read")
@@ -677,6 +730,27 @@ class MTDConnectorURLs:
         normalized_vrn = quote((vrn or "").strip(), safe="")
         return self.api_url(
             f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/returns"
+        )
+
+    def hmrc_vat_check_vrn(
+        self, target_vrn: str, requester_vrn: str | None = None
+    ) -> str:
+        normalized_target = quote((target_vrn or "").strip(), safe="")
+
+        if requester_vrn:
+            normalized_requester = quote((requester_vrn or "").strip(), safe="")
+            return self.api_url(
+                f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_requester}/check-vrn/{normalized_target}"
+            )
+
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/check-vrn/{normalized_target}"
+        )
+
+    def hmrc_vat_fraud_prevention_header_feedback(self, vrn: str) -> str:
+        normalized_vrn = quote((vrn or "").strip(), safe="")
+        return self.api_url(
+            f"{self.API_V1_PREFIX}/hmrc/vat/{normalized_vrn}/fraud-prevention-header-feedback"
         )
 
     def rotate_public_keys(self) -> str:

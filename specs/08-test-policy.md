@@ -27,7 +27,7 @@ Define minimum automated coverage needed to safely evolve MTD VAT behavior.
   - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/test_mtd_general_settings.py`
   - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return_entry/test_mtd_vat_return_entry.py`
   - `making_tax_digital/making_tax_digital/doctype/latest_2fa_user_login/test_latest_2fa_user_login.py`
-- Migrate remaining direct HMRC VAT client methods to mtd_connector (returns fetch, check-vrn) with connector tests.
+- Migrate remaining direct HMRC VAT client methods to mtd_connector (returns fetch) with connector tests.
 - Return preparation integration tests covering:
   - data extraction
   - entry regeneration

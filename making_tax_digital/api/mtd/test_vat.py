@@ -136,3 +136,44 @@ class TestHMRCVATClient(FrappeTestCase):
         self.assertEqual(
             frappe.parse_json(receipt["receipt_json"]), connector_response
         )
+
+    @patch(
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.check_hmrc_vrn"
+    )
+    def test_when_lookup_called_then_connector_helper_is_used(
+        self, mock_check_hmrc_vrn
+    ):
+        mock_check_hmrc_vrn.return_value = {
+            "target": {"vatNumber": "987654321"},
+            "consultationNumber": "abc-123",
+        }
+        client = HMRCVATClient.__new__(HMRCVATClient)
+        client.company_name = "Test Company"
+        client.vrn = "123456789"
+
+        result = client.lookup("987654321", "111111111")
+
+        self.assertEqual(result["consultationNumber"], "abc-123")
+        mock_check_hmrc_vrn.assert_called_once_with(
+            "Test Company",
+            "987654321",
+            requester_vrn="111111111",
+        )
+
+    @patch(
+        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.check_hmrc_vrn"
+    )
+    def test_when_lookup_called_without_explicit_vrns_then_simple_check_vrn_is_used(
+        self, mock_check_hmrc_vrn
+    ):
+        mock_check_hmrc_vrn.return_value = {"target": {"vatNumber": "123456789"}}
+        client = HMRCVATClient.__new__(HMRCVATClient)
+        client.company_name = "Test Company"
+        client.vrn = "123456789"
+
+        client.lookup()
+
+        mock_check_hmrc_vrn.assert_called_once_with(
+            "Test Company",
+            "123456789",
+        )

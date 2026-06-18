@@ -13,7 +13,7 @@ Use this guide when changing behavior, adding features, or generating specs.
   - HMRC OAuth via mtd_connector per company VRN
   - Live HMRC connection status on Company MTD Setting
 - HMRC integration:
-  - VAT API calls via mtd_connector proxy (obligations and submit implemented; others pending)
+  - VAT API calls via mtd_connector proxy (obligations, submit, and check-vrn implemented; others pending)
   - Connector request/response handling and error translation
 - Fraud prevention compliance:
   - Client/vendor header construction
