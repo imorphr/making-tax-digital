@@ -4,6 +4,7 @@ from urllib.parse import unquote
 import frappe
 from frappe.tests.utils import FrappeTestCase, patch
 from making_tax_digital.api.mtd.fraud_prevention.mfa_login import get_gov_client_multi_factor_header_value, get_reference_salt, update_latest_mfa_login
+from making_tax_digital.install import initialize_multi_factor_header_reference_salt
 
 
 
@@ -11,6 +12,8 @@ class TestUpdateLatestMfaLogin(FrappeTestCase):
     TEST_USER = "testuser_update_mfa@example.com"
 
     def setUp(self):
+        initialize_multi_factor_header_reference_salt()
+
         # Create a user if not exists
         if not frappe.db.exists("User", self.TEST_USER):
             user = frappe.new_doc("User")
