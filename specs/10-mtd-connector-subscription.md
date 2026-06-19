@@ -7,9 +7,12 @@ Integrate this Frappe app with the external `mtd_connector` service subscription
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.json`
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.py`
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.js`
+- `making_tax_digital/api/subscription/connector_subscription.py` (`ConnectorSubscriptionClient` and whitelisted subscription APIs)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector.py` (internal connector HTTP/JWT client and subscription/HMRC implementations)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector_error_parser.py` (`MTDConnectorErrorParser` for connector error envelope parsing and user-facing formatting)
 
 ## Planned Modules
-- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py`
+- None for subscription v1; see **Current Modules** above.
 
 ## Functional Requirements
 1. `MTD General Settings` is the Frappe-native configuration surface for connector subscription setup.
@@ -54,9 +57,10 @@ Integrate this Frappe app with the external `mtd_connector` service subscription
 13. Do not provide a reset action in v1.
 
 ## Backend API Requirements
-1. Keep connector-related backend functions in `mtd_general_settings/mtd_connector.py`.
-2. Provide an authenticated whitelisted method to fetch connector plans for the settings form.
-3. Provide an authenticated whitelisted method to subscribe or complete payment.
+1. Expose whitelisted subscription APIs from `making_tax_digital/api/subscription/connector_subscription.py` via `ConnectorSubscriptionClient`, mirroring the `HMRCVATClient` pattern in `api/mtd/vat.py`.
+2. Keep connector HTTP, JWT signing, nonce handling, and subscribe orchestration in non-whitelisted functions on `imorphr_mtd_connector/mtd_connector.py`.
+3. Provide an authenticated whitelisted method to fetch connector plans for the settings form.
+4. Provide an authenticated whitelisted method to subscribe or complete payment.
    - Generate and persist key ID, private key, public key, selected plan ID, and supported VRN quantity before calling the connector when no local keys exist.
    - Reuse persisted key ID, private key, public key, plan ID, and supported VRN quantity on retry when connector tenant ID is not yet present.
    - Generate a one-time challenge callback nonce before calling the connector.
@@ -67,24 +71,24 @@ Integrate this Frappe app with the external `mtd_connector` service subscription
    - On successful subscribe response, persist only connector tenant ID.
    - If subscribe fails after local setup is saved, keep the persisted setup so a later subscribe retry uses the same key ID and public key.
    - Return the connector `checkout_url` to the browser so the form script can immediately redirect to Stripe Checkout.
-4. Provide an authenticated whitelisted method to fetch subscription status.
+5. Provide an authenticated whitelisted method to fetch subscription status.
    - Require complete local connector configuration.
    - Sign a fresh RS256 JWT with scope `tenant.status`.
    - Include `tenant_id`, `plan_id`, `iss`, `iat`, `exp`, and a unique `jti`.
    - Call `GET /api/v1/tenants/me/subscriptions/{plan_id}` and return the connector response.
-5. Provide an authenticated whitelisted method to rotate connector keys.
+6. Provide an authenticated whitelisted method to rotate connector keys.
    - Show/use this only when live subscription status is `ACTIVE`.
    - Generate a new key pair and key ID.
    - Sign the request with the current private key and scope `tenant.keys.rotate`.
    - Call `POST /api/v1/tenants/me/public-keys/rotate`.
    - Update local key ID, private key, and public key only after the connector accepts the new public key.
-6. Provide a public whitelisted method for the connector challenge callback.
+7. Provide a public whitelisted method for the connector challenge callback.
    - This method is public because it is called by `mtd_connector`, not by a logged-in Frappe user.
    - It must use the one-time nonce as custom authentication.
 
 ## Challenge Callback Requirements
 1. The Frappe subscribe request must send this callback path to `mtd_connector`:
-   - `/api/method/making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.connector_challenge`
+   - `/api/method/making_tax_digital.api.subscription.connector_subscription.connector_challenge`
 2. `mtd_connector` calls the Frappe public method during subscribe with:
    - `subscription_session_id`
    - `challenge`
@@ -153,7 +157,7 @@ sequenceDiagram
 5. When Subscribe succeeds and returns `checkout_url`, immediately redirect the browser to Stripe Checkout.
 6. Provide a Check Subscription Status action whenever complete local connector configuration exists.
 7. Show Rotate Keys only when live subscription status is `ACTIVE`.
-8. Display raw connector error codes and messages to the user.
+8. Display connector error codes and messages to the user via `MTDConnectorErrorParser` (meaningful modal title plus multi-line body when structured `details` are present).
 
 ## Subscription Status Refresh Flow
 1. Browser JavaScript must not call `mtd_connector` directly for subscription status.

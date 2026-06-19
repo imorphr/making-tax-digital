@@ -4,7 +4,9 @@
 Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connector` service. Frappe holds site connector configuration and per-company VRN mapping; the connector owns HMRC OAuth tokens and refresh.
 
 ## Current Modules
-- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py`
+- `making_tax_digital/api/mtd/vat.py` (`HMRCVATClient` and whitelisted HMRC VAT APIs, including OAuth)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector.py` (internal Frappe client for the Imorphr mtd_connector service)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector_error_parser.py` (`MTDConnectorErrorParser` for connector error envelope parsing and user-facing formatting)
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.py`
 - `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.py`
 - `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.js`
@@ -24,9 +26,9 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 8. Protected HMRC VAT calls must fail with actionable connector error codes/messages when the VRN is not connected, not entitled, or subscription is inactive.
 
 ## Extension Guidance
-1. Add new HMRC VAT proxy integrations in `mtd_connector.py` and reuse `MTDConnectorHTTPClient`, JWT helpers, and `_build_hmrc_vat_jwt_headers`.
-2. Keep connector response shaping and error translation centralized in `MTDConnectorHTTPClient`, not duplicated in callers.
-3. Expose only explicit client entry points as whitelisted APIs where browser access is required.
+1. Add new HMRC VAT proxy integrations in `imorphr_mtd_connector/mtd_connector.py` and reuse `MTDConnectorHTTPClient`, JWT helpers, and `_build_hmrc_vat_jwt_headers`.
+2. Keep connector response shaping and error translation centralized in `MTDConnectorErrorParser` / `MTDConnectorHTTPClient`, not duplicated in callers.
+3. Expose only explicit client entry points as whitelisted APIs in `api/mtd/vat.py` (and `api/subscription/connector_subscription.py` for subscription) where browser access is required.
 
 ## Security Considerations
 1. Never expose connector private keys, raw JWTs, or HMRC access tokens to the browser.
@@ -42,8 +44,8 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 - Token row missing (`409 hmrc.not_connected`) or permanent refresh failure (`503 hmrc.token_refresh_failed`).
 
 ## Acceptance Criteria
-1. `get_hmrc_connection_status` returns `connected: true/false` from connector token-store probe.
-2. `start_hmrc_oauth` returns an HMRC `authorization_url` for browser redirect.
+1. `get_hmrc_connection_status` (whitelisted on `api/mtd/vat.py`) returns `connected: true/false` from connector token-store probe.
+2. `start_hmrc_oauth` (whitelisted on `api/mtd/vat.py`) returns an HMRC `authorization_url` for browser redirect.
 3. VAT proxy calls use JWT with the scope required by the connector route and include fraud-prevention headers.
 4. Error messages surface connector `code` and `message` without exposing secrets.
 5. Company MTD Setting UI reflects live connection status and offers Connect / Reconnect actions appropriately.

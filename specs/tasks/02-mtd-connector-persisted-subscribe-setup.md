@@ -43,7 +43,7 @@ Allow subscribe retries to reuse the same persisted key ID, private key, and pub
 
 - [x] Stop caching private key or public key material for challenge callbacks.
 - [x] Cache only one-time nonce metadata, including the current key ID.
-- [x] In `connector_challenge`, load the persisted private key from `MTD General Settings`.
+- [x] In `connector_subscription.connector_challenge` (delegating to `mtd_connector.process_connector_challenge`), load the persisted private key from `MTD General Settings`.
 - [x] Reject nonce use when cached key ID does not match current `mtd_connector_key_id`.
 - [x] Continue consuming nonce before or atomically with signing.
 

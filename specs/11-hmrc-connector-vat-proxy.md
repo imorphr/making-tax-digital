@@ -6,9 +6,9 @@ Document how this Frappe app calls HMRC VAT APIs through `mtd_connector` instead
 **Connector spec index:** `/home/vishal/projects/imorphr/elixir/mtd_connector/specs/10_00_hmrc_mtd_vat_overview.md`
 
 ## Current Modules
-- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py`
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector.py` (internal Frappe client for the Imorphr mtd_connector service)
 - `making_tax_digital/api/mtd/fraud_prevention/fraud_prevention_header_builder.py`
-- `making_tax_digital/api/mtd/vat.py` (obligations, submit, and check-vrn delegated; other routes pending)
+- `making_tax_digital/api/mtd/vat.py` (whitelisted HMRC VAT APIs and `HMRCVATClient`; obligations, submit, check-vrn, OAuth, and fraud feedback)
 
 ## Identity and Configuration
 | Concept | Source in Frappe |
@@ -28,14 +28,14 @@ All HMRC VAT proxy calls from Frappe to the connector:
 3. Send `Authorization: Bearer <jwt>` plus `Gov-*` headers on the connector HTTP request.
 4. Never return private keys, raw JWTs, or HMRC tokens to the browser.
 
-Helper: `_build_hmrc_vat_jwt_headers` in `mtd_connector.py`.
+Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py`.
 
 ## Implemented Routes
 
 | Frappe helper | Connector route | JWT scope | Notes |
 |---------------|-----------------|-----------|-------|
-| `get_hmrc_connection_status(company)` | `GET /api/v1/hmrc/vat/{vrn}/connection-status` | `oauth.read` | Whitelisted; UI status probe |
-| `start_hmrc_oauth(company)` | `POST /api/v1/hmrc/vat/{vrn}/oauth/start` | `oauth.manage` | Whitelisted; returns `authorization_url` |
+| `get_hmrc_connection_status(company)` via `api/mtd/vat.py` | `GET /api/v1/hmrc/vat/{vrn}/connection-status` | `oauth.read` | Whitelisted; UI status probe; internal: `fetch_hmrc_connection_status` |
+| `start_hmrc_oauth(company)` via `api/mtd/vat.py` | `POST /api/v1/hmrc/vat/{vrn}/oauth/start` | `oauth.manage` | Whitelisted; returns `authorization_url`; internal: `start_hmrc_oauth_for_company` |
 | `fetch_hmrc_obligations(company, from, to, status?)` | `GET /api/v1/hmrc/vat/{vrn}/obligations` | `vat.read` | Internal; used by obligation sync and `HMRCVATClient.fetch_obligations` |
 | `submit_hmrc_vat_return(company, return_data)` | `POST /api/v1/hmrc/vat/{vrn}/returns` | `vat.submit` | Internal; used by `HMRCVATClient.submit_tax_return` |
 | `check_hmrc_vrn(company, target_vrn, requester_vrn?)` | `GET /api/v1/hmrc/vat/{requester_vrn}/check-vrn/{target_vrn}` | `vat.read` | Internal; used by `HMRCVATClient.lookup` |
@@ -50,7 +50,7 @@ Helper: `_build_hmrc_vat_jwt_headers` in `mtd_connector.py`.
 - Request body: HMRC return schema only (validated in `HMRCVATClient.submit_tax_return` before connector call).
 - Success response: connector enriched JSON with HMRC body fields at root plus nested `receiptFieldsFromHmrcResponseHeaders` (`receiptId`, `receiptTimestamp`, `correlationId`). Missing upstream HMRC headers arrive as `""`.
 - Frappe stores the full success JSON in `submission_receipt_json` as-is.
-- Errors: same connector envelope as other VAT routes (`frappe.throw("code: message")`).
+- Errors: same connector envelope as other VAT routes (`MTDConnectorErrorParser` → `frappe.throw` with `message (code)` formatting).
 
 ### VAT check VRN
 - Path: `{requester_vrn}` defaults to company VRN when omitted; `{target_vrn}` required (defaults to company VRN in `HMRCVATClient.lookup` when omitted).
@@ -68,11 +68,18 @@ Helper: `_build_hmrc_vat_jwt_headers` in `mtd_connector.py`.
 | `HMRCVATClient.submit_tax_return` | `submit_hmrc_vat_return` (after local validation) |
 | `HMRCVATClient.lookup` | `check_hmrc_vrn` |
 | `MTDVATReturn.send_vat_return_to_hmrc` | `HMRCVATClient.submit_tax_return` |
-| `company_mtd_setting.js` | `get_hmrc_connection_status`, `start_hmrc_oauth` |
+| `company_mtd_setting.js` | `api/mtd/vat.get_hmrc_connection_status`, `api/mtd/vat.start_hmrc_oauth` |
 | MTD VAT Return list sync | `sync_obligations` → per-company `fetch_hmrc_obligations` |
 
 ## Error Handling
-- Connector errors use envelope `error.code` / `error.message`; `MTDConnectorHTTPClient` surfaces them via `frappe.throw`.
+- Connector errors use the standard envelope from mtd_connector (`error.code`, `error.message`, optional `correlation_id`, `retry_after_seconds`, and `details`).
+- `MTDConnectorHTTPClient` delegates error parsing to `MTDConnectorErrorParser` in `imorphr_mtd_connector/mtd_connector_error_parser.py`.
+- User-facing errors are thrown via `frappe.throw(message, title=...)` with a meaningful modal title. Multi-line messages use `as_list=True` so each line renders on its own row in the Frappe dialog.
+- When both `details.hmrc_code` and `details.hmrc_message` are present, the HMRC line is shown first, then the connector line, then up to 10 `details.hmrc_errors` items. Each user-facing line uses `message (code)` formatting; include `path` in parentheses when present (for example `The provided VRN is invalid (VRN_INVALID, /vrn)`).
+- Other supported `details` shapes: `fields` (validation), `oauth_error` / `oauth_error_description`, and top-level `retry_after_seconds`.
+- `details.hmrc_extra` is not shown to users.
+- `correlation_id` is logged only, not shown in the user message.
+- Errors without displayable `details` use the same single-line `message (code)` format.
 - Bulk obligation sync catches per-company exceptions and lists failed companies (existing pattern).
 - `get_hmrc_connection_status` degrades to `connected: false` on errors (UI probe only).
 

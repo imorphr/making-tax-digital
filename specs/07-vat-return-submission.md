@@ -8,7 +8,7 @@ Submit prepared VAT returns to HMRC with legal declaration gating and persist su
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/api.py`
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/mtd_vat_return.js`
 - `making_tax_digital/api/mtd/vat.py`
-- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py` (`submit_hmrc_vat_return`)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector.py` (`submit_hmrc_vat_return`)
 
 ## Status and Invariants
 1. Allowed return statuses are:
@@ -49,6 +49,6 @@ Submit prepared VAT returns to HMRC with legal declaration gating and persist su
 
 ## Acceptance Criteria
 1. Invalid state submissions are blocked with clear errors.
-2. Connector errors are surfaced in user-readable form (`code: message`).
+2. Connector errors are surfaced in user-readable form via `MTDConnectorErrorParser` (modal title plus multi-line message when connector `details` are present).
 3. Receipt fields are populated from connector enriched success JSON.
 4. Submitted returns cannot be re-prepared or re-submitted through standard actions.

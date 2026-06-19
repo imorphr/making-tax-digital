@@ -11,8 +11,10 @@ Define minimum automated coverage needed to safely evolve MTD VAT behavior.
   - Server public IP resolver
   - MFA login header
 - MTD Connector integration:
-  - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/test_mtd_connector.py` (subscription, OAuth, connection status, obligations)
-  - `making_tax_digital/api/mtd/test_vat.py` (`HMRCVATClient.fetch_obligations` delegation)
+  - `making_tax_digital/api/subscription/test_connector_subscription.py` (subscription, challenge callback, key rotation)
+  - `making_tax_digital/api/mtd/test_vat.py` (`HMRCVATClient` delegation, OAuth, obligations, submit, lookup)
+  - `making_tax_digital/imorphr_mtd_connector/test_mtd_connector.py` (connector infra, obligations, VAT proxy HTTP)
+  - `making_tax_digital/imorphr_mtd_connector/test_mtd_connector_error_parser.py` (connector error envelope parsing and user-facing formatting)
 - Obligation sync and VAT return status mapping:
   - `test_mtd_vat_return.py`
   - `test_obligation_sync_for_company.py`

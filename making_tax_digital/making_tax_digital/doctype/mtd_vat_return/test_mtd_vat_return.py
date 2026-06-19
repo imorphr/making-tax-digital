@@ -370,7 +370,7 @@ class TestMTDVATReturn(FrappeTestCase):
         ).insert(ignore_permissions=True)
 
     @patch(
-        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+        "making_tax_digital.imorphr_mtd_connector.mtd_connector.submit_hmrc_vat_return"
     )
     def test_when_send_vat_return_to_hmrc_succeeds_then_status_and_receipt_fields_are_updated(
         self, mock_submit_hmrc_vat_return
@@ -407,13 +407,13 @@ class TestMTDVATReturn(FrappeTestCase):
         self.assertIn("Return can only be sent to HMRC once it is prepared.", str(context.exception))
 
     @patch(
-        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+        "making_tax_digital.imorphr_mtd_connector.mtd_connector.submit_hmrc_vat_return"
     )
     def test_when_send_vat_return_to_hmrc_fails_then_status_is_unchanged(
         self, mock_submit_hmrc_vat_return
     ):
         mock_submit_hmrc_vat_return.side_effect = ValidationError(
-            "hmrc.not_connected: HMRC is not connected for this VRN."
+            "HMRC is not connected for this VRN. (hmrc.not_connected)"
         )
         doc = self._create_prepared_return(period_key="26T3")
 
@@ -426,7 +426,7 @@ class TestMTDVATReturn(FrappeTestCase):
         self.assertIsNone(doc.submission_receipt_json)
 
     @patch(
-        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.submit_hmrc_vat_return"
+        "making_tax_digital.imorphr_mtd_connector.mtd_connector.submit_hmrc_vat_return"
     )
     def test_when_send_vat_return_to_hmrc_succeeds_then_submission_receipt_json_includes_receipt_object(
         self, mock_submit_hmrc_vat_return

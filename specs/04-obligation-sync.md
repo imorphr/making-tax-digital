@@ -7,7 +7,7 @@ Keep local `MTD VAT Return` obligations aligned with HMRC obligations while pres
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/obligation_sync.py`
 - `making_tax_digital/making_tax_digital/doctype/mtd_vat_return/mtd_vat_return.py`
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.py`
-- `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_connector.py` (`fetch_hmrc_obligations`)
+- `making_tax_digital/imorphr_mtd_connector/mtd_connector.py` (`fetch_hmrc_obligations`)
 - `making_tax_digital/api/mtd/vat.py` (`HMRCVATClient.fetch_obligations` delegates to connector)
 
 ## Related Specs
