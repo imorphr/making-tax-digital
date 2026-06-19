@@ -165,7 +165,7 @@ class TestConnectorSubscription(FrappeTestCase):
         )
         nonce = "nonce-commit-test"
         MTDConnectorChallengeNonce.cache(nonce, {"kid": key_data["kid"]})
-        frappe.db.commit()
+        frappe.db.commit() # nosemgrep: It is necessary to persist the key data before the challenge callback can read it, and we want to test that the callback can read the persisted keys in a new context.
 
         site = frappe.local.site
         user = frappe.session.user

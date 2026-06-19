@@ -103,7 +103,7 @@ def get_subscription_status() -> dict[str, Any]:
 def rotate_connector_keys() -> dict[str, Any]:
     return ConnectorSubscriptionClient().rotate_keys()
 
-
+# nosemgrep: It is protected by the challenge callback nonce and the challenge itself, which are both validated in the process_connector_challenge function.
 @frappe.whitelist(allow_guest=True)
 def connector_challenge(
     subscription_session_id: str | None = None,
