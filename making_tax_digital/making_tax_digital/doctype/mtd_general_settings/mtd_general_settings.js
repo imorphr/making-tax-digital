@@ -1,8 +1,8 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
-const MTD_CONNECTOR_METHOD =
-    "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector";
+const MTD_CONNECTOR_SUBSCRIPTION_METHOD =
+    "making_tax_digital.api.subscription.connector_subscription";
 
 frappe.ui.form.on("MTD General Settings", {
     refresh(frm) {
@@ -118,7 +118,7 @@ function add_connector_button(frm, label, handler) {
 async function refresh_connector_status(frm, { notify = false } = {}) {
     try {
         const response = await frappe.call({
-            method: `${MTD_CONNECTOR_METHOD}.get_subscription_status`
+            method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_subscription_status`
         });
         frm.mtd_connector_status = response.message;
         render_subscription_status(frm, response.message);
@@ -218,7 +218,7 @@ async function load_plan_detail(frm) {
 
     try {
         const response = await frappe.call({
-            method: `${MTD_CONNECTOR_METHOD}.get_connector_plan`,
+            method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_connector_plan`,
             args: { plan_id }
         });
         frm.mtd_connector_plan_detail = response.message;
@@ -293,7 +293,7 @@ async function show_subscribe_dialog(frm, status) {
     }
 
     const response = await frappe.call({
-        method: `${MTD_CONNECTOR_METHOD}.get_connector_plans`
+        method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_connector_plans`
     });
     const plans = response.message?.plans || [];
     if (!plans.length) {
@@ -336,7 +336,7 @@ async function show_subscribe_dialog(frm, status) {
 
 async function subscribe_to_connector(frm, plan_id, quantity) {
     const response = await frappe.call({
-        method: `${MTD_CONNECTOR_METHOD}.subscribe`,
+        method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.subscribe`,
         args: { plan_id, quantity }
     });
     const checkout_url = response.message?.checkout_url;
@@ -352,7 +352,7 @@ async function rotate_connector_keys(frm) {
         __("Rotate connector keys now? The new key will be used for future connector API calls."),
         async () => {
             await frappe.call({
-                method: `${MTD_CONNECTOR_METHOD}.rotate_connector_keys`
+                method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.rotate_connector_keys`
             });
             frappe.show_alert({
                 message: __("MTD Connector keys rotated successfully."),

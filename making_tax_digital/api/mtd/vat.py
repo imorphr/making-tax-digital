@@ -4,6 +4,15 @@ from frappe import _
 
 from making_tax_digital.api.mtd.hmrc_contracts import HMRCObligationResponse, VATReturnSubmissionReceipt
 
+TAXPAYER_DECLARATION_HEADER = "Declaration for Business"
+TAXPAYER_DECLARATION_BODY = '''When you submit this VAT information you are making a legal declaration that the 
+information is true and complete. A false declaration can result in prosecution.'''
+
+AGENT_DECLARATION_HEADER = "Declaration for Agent"
+AGENT_DECLARATION_BODY = '''I confirm that my client has received a copy of the information contained in this 
+return and approved the information as being correct and complete to the best of 
+their knowledge and belief.'''
+
 # Whitelisted wrappers
 @frappe.whitelist()
 def lookup_number(company_name: str, target_vat_number: str | None = None, requester_vat_numer: str | None = None):
@@ -21,6 +30,27 @@ def submit_return(company_name: str, return_data: Dict[str, Any]):
 @frappe.whitelist()
 def get_fraud_prevention_header_feedback(company_name: str):
     return HMRCVATClient(company_name).get_fraud_prevention_header_feedback()
+
+@frappe.whitelist()
+def get_hmrc_connection_status(company: str | None = None):
+    return HMRCVATClient.get_connection_status(company)
+
+@frappe.whitelist()
+def start_hmrc_oauth(company: str | None = None):
+    return HMRCVATClient(company).start_oauth()
+
+@frappe.whitelist()
+def get_declaration_text(company: str) -> dict:
+    return {
+        "business": {
+            "header": TAXPAYER_DECLARATION_HEADER,
+            "body": TAXPAYER_DECLARATION_BODY,
+        },
+        "agent": {
+            "header": AGENT_DECLARATION_HEADER,
+            "body": AGENT_DECLARATION_BODY,
+        },
+    }
 
 #TODO: date arguments are taken as string ideally they should be taken as date objects but
 # need to think this, also need to see how frappe is passing dates from client to server
@@ -43,7 +73,7 @@ class HMRCVATClient:
         return company
 
     def lookup(self, target_vat_number=None, requester_vat_numer=None):
-        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
             check_hmrc_vrn,
         )
 
@@ -61,7 +91,7 @@ class HMRCVATClient:
         if (not status or status != "O") and (not from_date or not to_date):
             raise ValueError("Both from_date and to_date are required unless status is 'O'.")
 
-        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
             fetch_hmrc_obligations,
         )
 
@@ -99,7 +129,7 @@ class HMRCVATClient:
             if not isinstance(value, expected_type):
                 raise TypeError(f"Invalid type for '{key}': expected {expected_type}, got {type(value)}")
 
-        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
             submit_hmrc_vat_return,
         )
 
@@ -123,8 +153,35 @@ class HMRCVATClient:
         return receipt
 
     def get_fraud_prevention_header_feedback(self):
-        from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
             fetch_hmrc_fraud_prevention_header_feedback,
         )
 
         return fetch_hmrc_fraud_prevention_header_feedback(self.company_name)
+
+    @classmethod
+    def get_connection_status(cls, company_name: str | None) -> dict[str, Any]:
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+            _assert_has_company_mtd_setting_permission,
+            _get_company_vrn,
+            fetch_hmrc_connection_status,
+        )
+
+        _assert_has_company_mtd_setting_permission(company_name, "read")
+        vrn = _get_company_vrn(company_name)
+        if not vrn:
+            return {"vrn": None, "connected": False}
+
+        try:
+            return fetch_hmrc_connection_status(company_name)
+        except Exception:
+            return {"vrn": vrn, "connected": False}
+
+    def start_oauth(self) -> dict[str, Any]:
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+            _assert_has_company_mtd_setting_permission,
+            start_hmrc_oauth_for_company,
+        )
+
+        _assert_has_company_mtd_setting_permission(self.company_name, "write")
+        return start_hmrc_oauth_for_company(self.company_name)

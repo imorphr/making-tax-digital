@@ -30,7 +30,7 @@ Migrate VAT return submission from direct HMRC HTTP to `mtd_connector` `POST /ap
 2. Keep `mtd_vat_return.py` unchanged at the call site (`HMRCVATClient.submit_tax_return`).
 3. Preserve receipt persistence (`submission_receipt_json`, `correlation_id`, `receipt_id`, etc.).
 4. Remove `run_in_hmrc_sandbox` — HMRC environment is owned by mtd_connector.
-5. Surface raw connector error `code: message` on failure.
+5. Surface connector errors via `MTDConnectorErrorParser` with meaningful modal title and multi-line message when structured `details` are present.
 
 ## Connector success JSON (from Task 46)
 
@@ -54,7 +54,7 @@ Missing HMRC header values arrive as `""` (empty string). Frappe does not read r
 
 ## Implementation steps
 
-### 1. mtd_connector.py — submit helper
+### 1. imorphr_mtd_connector/mtd_connector.py — submit helper
 
 - [x] Add **internal** (non-whitelisted) `submit_hmrc_vat_return(company: str, return_data: dict) -> dict`
   - Resolve VRN from `Company.tax_id` via `_get_company_vrn`
@@ -111,7 +111,7 @@ HMRC sandbox vs production is configured on mtd_connector; Frappe must not selec
 
 ### 5. Error handling
 
-- [x] Connector errors throw via `MTDConnectorHTTPClient.raise_for_error_response` → `frappe.throw("code: message")`
+- [x] Connector errors throw via `MTDConnectorErrorParser.raise_for_response` → `frappe.throw(message, title=...)`
 - [x] No special mapping for `409 hmrc.not_connected` in v1 (raw code surfaced)
 - [x] `send_vat_return_to_hmrc` continues to let exceptions propagate to the whitelisted API / UI
 
@@ -173,14 +173,14 @@ Mock target: `submit_hmrc_vat_return` (prefer mocking connector helper for consi
 - [x] `receipt_id`, `receipt_timestamp`, `correlation_id` populated from `receiptFieldsFromHmrcResponseHeaders`
 - [x] `submission_receipt_json` stores full connector success JSON as-is
 - [x] `run_in_hmrc_sandbox` removed from public API surface and test console
-- [x] Connector errors surface raw `code: message`
+- [x] Connector errors surface via `MTDConnectorErrorParser` (title + multi-line message when `details` are present)
 - [x] Python tests cover connector helper, `vat.py` delegation/parsing, and DocType submission behavior
 - [x] Specs `07` and `11` updated
 
 ## Verification
 
 - [ ] Run targeted tests:
-  - `making_tax_digital.making_tax_digital.doctype.mtd_general_settings.test_mtd_connector`
+  - `making_tax_digital.imorphr_mtd_connector.test_mtd_connector`
   - `making_tax_digital.api.mtd.test_vat`
   - `making_tax_digital.making_tax_digital.doctype.mtd_vat_return.test_mtd_vat_return` (submission cases)
 - [ ] Run all app tests when Docker container ID/name and site name are available

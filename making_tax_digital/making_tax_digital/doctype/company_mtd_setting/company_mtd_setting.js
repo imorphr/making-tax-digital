@@ -1,8 +1,7 @@
 // Copyright (c) 2025, Vimal Patel and contributors
 // For license information, please see license.txt
 
-const MTD_CONNECTOR_METHOD =
-    "making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector";
+const MTD_VAT_METHOD = "making_tax_digital.api.mtd.vat";
 
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
@@ -70,7 +69,7 @@ async function refresh_hmrc_connection_status(frm) {
 
     try {
         const response = await frappe.call({
-            method: `${MTD_CONNECTOR_METHOD}.get_hmrc_connection_status`,
+            method: `${MTD_VAT_METHOD}.get_hmrc_connection_status`,
             args: { company: frm.doc.company }
         });
         render_hmrc_connection_status(field, response.message);
@@ -122,7 +121,7 @@ function update_hmrc_connection_actions(frm, status_response) {
 async function connect_hmrc(frm) {
     try {
         const response = await frappe.call({
-            method: `${MTD_CONNECTOR_METHOD}.start_hmrc_oauth`,
+            method: `${MTD_VAT_METHOD}.start_hmrc_oauth`,
             args: { company: frm.doc.company }
         });
         const authorization_url = response.message?.authorization_url;

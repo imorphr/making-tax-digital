@@ -44,8 +44,8 @@ Allow a user with access to `MTD General Settings` to:
 ## Scope
 
 1. Add DocType field `mtd_connector_vrn_quantity`.
-2. Add backend module `mtd_general_settings/mtd_connector.py`.
-3. Add connector HTTP helper functions.
+2. Add backend module `api/subscription/connector_subscription.py` for whitelisted subscription APIs.
+3. Add connector HTTP helper functions in `imorphr_mtd_connector/mtd_connector.py`.
 4. Add RSA key generation and RS256 signing helpers.
 5. Add nonce cache helpers for challenge callback.
 6. Add whitelisted backend methods for plans, subscribe, status refresh, key rotation, and public challenge callback.
@@ -58,9 +58,11 @@ Allow a user with access to `MTD General Settings` to:
 |-------------|----------------|
 | `mtd_general_settings.json` | Add `mtd_connector_vrn_quantity` field and order it with connector fields |
 | `mtd_general_settings.py` | Type hints for new field; keep existing obligation sync helpers |
-| `mtd_connector.py` | Connector URLs, HTTP calls, JWT signing, nonce handling, whitelisted APIs |
+| `connector_subscription.py` | `ConnectorSubscriptionClient` and whitelisted subscription APIs |
+| `imorphr_mtd_connector/mtd_connector.py` | Connector URLs, HTTP calls, JWT signing, nonce handling, internal subscription/HMRC implementations |
 | `mtd_general_settings.js` | Form refresh, plan loading, status rendering, subscribe redirect, key rotation action |
-| `test_mtd_connector.py` | Unit/API tests for connector helper and whitelisted methods |
+| `test_connector_subscription.py` | Unit/API tests for subscription client and whitelisted methods |
+| `imorphr_mtd_connector/test_mtd_connector.py` | Unit/API tests for connector helper and VAT proxy HTTP methods |
 | `test_mtd_general_settings.py` | DocType/default validation tests if needed |
 
 ## Implementation Steps
@@ -100,7 +102,7 @@ Allow a user with access to `MTD General Settings` to:
   - `GET /api/v1/tenants/me/subscriptions/{plan_id}`
   - `POST /api/v1/tenants/me/public-keys/rotate`
 - [x] Use structured JSON parsing for connector responses.
-- [x] Surface raw connector error codes/messages to users.
+- [x] Surface connector error codes/messages to users via `MTDConnectorErrorParser`.
 - [x] Never log secrets, JWTs, private keys, or authorization headers.
 
 ### 4. RSA Key And JWT Helpers
@@ -120,7 +122,7 @@ Allow a user with access to `MTD General Settings` to:
 - [x] Store nonce in Frappe cache with TTL of about `5` minutes.
 - [x] Send nonce to connector as `challenge_callback_nonce`.
 - [x] Send challenge callback path as:
-  - `/api/method/making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector.connector_challenge`
+  - `/api/method/making_tax_digital.api.subscription.connector_subscription.connector_challenge`
 - [x] Implement public whitelisted `connector_challenge`.
 - [x] Reject missing/invalid/reused nonce.
 - [x] Consume nonce before or atomically with signing.
@@ -132,7 +134,7 @@ Allow a user with access to `MTD General Settings` to:
 - [x] Implement authenticated whitelisted `get_connector_plans`.
 - [x] Call `GET /api/v1/plans?product_tag=mtd`.
 - [x] Return plan list to form JS.
-- [x] Show raw connector error code/message on failure.
+- [x] Show connector error title and message on failure via `MTDConnectorErrorParser`.
 - [x] Do not require JWT for plan fetch because connector plan API is public.
 
 ### 7. Subscribe / Complete Payment API
@@ -187,7 +189,7 @@ Allow a user with access to `MTD General Settings` to:
   - status is `EXPIRED`
 - [x] Hide Subscribe when status is `PAYMENT_IN_PROGRESS`, `ACTIVE`, or `UNDER_GRACE_PERIOD`.
 - [x] Show Rotate Keys only when status is `ACTIVE`.
-- [x] Display raw connector error code/message.
+- [x] Display connector error title and message via `MTDConnectorErrorParser`.
 
 ### 11. Tests
 

@@ -162,7 +162,7 @@ function navigate_to_return(frm) {
 async function confirm_declaration(frm) {
     let is_confirmed = false;
     const declaration = await frappe.call({
-        method: "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.api.get_declaration_text",
+        method: "making_tax_digital.api.mtd.vat.get_declaration_text",
         args: {
             company: frm.doc.company
         }

@@ -22,40 +22,24 @@ COMPANY_MTD_SETTING_FORM_PATH = "/app/company-mtd-setting"
 HMRC_OAUTH_SCOPES = "read:vat write:vat"
 
 
-@frappe.whitelist()
-def get_connector_plans() -> dict[str, Any]:
-    _assert_has_settings_permission("read")
-    settings = _get_settings()
+def fetch_connector_plans(settings) -> dict[str, Any]:
     return MTDConnectorHTTPClient.get(_connector_urls(settings).plans())
 
 
-@frappe.whitelist()
-def get_connector_plan(plan_id: str | None = None) -> dict[str, Any]:
-    _assert_has_settings_permission("read")
-    if not plan_id:
-        frappe.throw(_("Please provide an MTD Connector plan id."))
-
-    settings = _get_settings()
+def fetch_connector_plan(settings, plan_id: str) -> dict[str, Any]:
     return MTDConnectorHTTPClient.get(_connector_urls(settings).plan(plan_id))
 
 
-@frappe.whitelist()
-def subscribe(
-    plan_id: str | None = None, quantity: int | str | None = None
+def subscribe_to_connector(
+    settings,
+    *,
+    plan_id: str,
+    quantity: int | str,
 ) -> dict[str, Any]:
-    _assert_has_settings_permission("write")
-    settings = _get_settings()
-
-    resolved_plan_id = plan_id or settings.mtd_connector_plan_id
-    if not resolved_plan_id:
-        frappe.throw(_("Please select an MTD Connector plan."))
-
-    resolved_quantity = _validate_quantity(
-        quantity or settings.mtd_connector_vrn_quantity or 1
-    )
+    resolved_quantity = _validate_quantity(quantity)
     key_data = _resolve_subscribe_keys(settings)
     settings.save_subscribe_setup(
-        plan_id=resolved_plan_id,
+        plan_id=plan_id,
         quantity=resolved_quantity,
         key_data=key_data,
     )
@@ -72,7 +56,7 @@ def subscribe(
         "iss": _site_base_url(),
         "public_key_pem": key_data["public_key_pem"],
         "kid": key_data["kid"],
-        "plan_id": resolved_plan_id,
+        "plan_id": plan_id,
         "quantity": resolved_quantity,
         "success_url": redirect_url,
         "cancel_url": redirect_url,
@@ -102,34 +86,104 @@ def subscribe(
     }
 
 
-@frappe.whitelist()
-def get_hmrc_connection_status(company: str | None = None) -> dict[str, Any]:
-    _assert_has_company_mtd_setting_permission(company, "read")
+def fetch_subscription_status(settings) -> dict[str, Any]:
+    values = _validate_complete_connector_config(settings)
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        plan_id=values["plan_id"],
+        scope="tenant.status",
+    )
+    return MTDConnectorHTTPClient.get(
+        MTDConnectorURLs(values["connector_url"]).subscription_status(
+            values["plan_id"]
+        ),
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def rotate_connector_public_keys(settings) -> dict[str, Any]:
+    values = _validate_complete_connector_config(settings)
+
+    new_private_key_pem, new_public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
+    new_key_id = MTDConnectorCrypto.make_key_id()
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        scope="tenant.keys.rotate",
+    )
+    result = MTDConnectorHTTPClient.post(
+        MTDConnectorURLs(values["connector_url"]).rotate_public_keys(),
+        json={
+            "public_key_pem": new_public_key_pem,
+            "kid": new_key_id,
+            "algorithm": "RS256",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    settings.mtd_connector_key_id = result.get("kid") or new_key_id
+    settings.mtd_connector_private_key = new_private_key_pem
+    settings.mtd_connector_public_key = new_public_key_pem
+    settings.save()
+    return result
+
+
+def process_connector_challenge(
+    subscription_session_id: str | None,
+    challenge: str | None,
+    challenge_callback_nonce: str | None,
+) -> dict[str, str]:
+    if not subscription_session_id or not challenge or not challenge_callback_nonce:
+        frappe.throw(_("Invalid MTD Connector challenge request."))
+
+    nonce_metadata = MTDConnectorChallengeNonce.pop(challenge_callback_nonce)
+    settings = _get_settings()
+    private_key = settings.get_private_key()
+    key_id = settings.mtd_connector_key_id
+    if (
+        not nonce_metadata
+        or not nonce_metadata.get("kid")
+        or nonce_metadata.get("kid") != key_id
+        or not private_key
+    ):
+        frappe.throw(_("Invalid or expired MTD Connector challenge nonce."))
+
+    return {
+        "subscription_session_id": subscription_session_id,
+        "kid": key_id,
+        "challenge": challenge,
+        "signature": MTDConnectorCrypto.sign_challenge(
+            private_key, subscription_session_id, challenge
+        ),
+    }
+
+
+def fetch_hmrc_connection_status(company: str) -> dict[str, Any]:
     vrn = _get_company_vrn(company)
     if not vrn:
-        return {"vrn": None, "connected": False}
-
-    try:
-        settings = _get_settings()
-        values = _validate_complete_connector_config(settings)
-        token = MTDConnectorCrypto.build_jwt(
-            values["private_key"],
-            kid=values["key_id"],
-            tenant_id=values["tenant_id"],
-            plan_id=values["plan_id"],
-            scope="oauth.read",
+        frappe.throw(
+            _("Company {0} does not have a valid tax ID (VRN).").format(company)
         )
-        return MTDConnectorHTTPClient.get(
-            MTDConnectorURLs(values["connector_url"]).hmrc_vat_connection_status(vrn),
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    except Exception:
-        return {"vrn": vrn, "connected": False}
+
+    settings = _get_settings()
+    values = _validate_complete_connector_config(settings)
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        plan_id=values["plan_id"],
+        scope="oauth.read",
+    )
+    return MTDConnectorHTTPClient.get(
+        MTDConnectorURLs(values["connector_url"]).hmrc_vat_connection_status(vrn),
+        headers={"Authorization": f"Bearer {token}"},
+    )
 
 
-@frappe.whitelist()
-def start_hmrc_oauth(company: str | None = None) -> dict[str, Any]:
-    _assert_has_company_mtd_setting_permission(company, "write")
+def start_hmrc_oauth_for_company(company: str) -> dict[str, Any]:
     vrn = _get_company_vrn(company)
     if not vrn:
         frappe.throw(
@@ -270,94 +324,6 @@ def fetch_hmrc_fraud_prevention_header_feedback(company: str) -> dict[str, Any]:
         ),
         headers={"Authorization": f"Bearer {token}"},
     )
-
-
-@frappe.whitelist()
-def get_subscription_status() -> dict[str, Any]:
-    _assert_has_settings_permission("read")
-    try:
-        settings = _get_settings()
-        values = _validate_complete_connector_config(settings)
-        token = MTDConnectorCrypto.build_jwt(
-            values["private_key"],
-            kid=values["key_id"],
-            tenant_id=values["tenant_id"],
-            plan_id=values["plan_id"],
-            scope="tenant.status",
-        )
-        return MTDConnectorHTTPClient.get(
-            MTDConnectorURLs(values["connector_url"]).subscription_status(
-                values["plan_id"]
-            ),
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    except Exception:
-        return {"status": "UNKNOWN"}
-
-
-@frappe.whitelist()
-def rotate_connector_keys() -> dict[str, Any]:
-    _assert_has_settings_permission("write")
-    settings = _get_settings()
-    values = _validate_complete_connector_config(settings)
-
-    new_private_key_pem, new_public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
-    new_key_id = MTDConnectorCrypto.make_key_id()
-    token = MTDConnectorCrypto.build_jwt(
-        values["private_key"],
-        kid=values["key_id"],
-        tenant_id=values["tenant_id"],
-        scope="tenant.keys.rotate",
-    )
-    result = MTDConnectorHTTPClient.post(
-        MTDConnectorURLs(values["connector_url"]).rotate_public_keys(),
-        json={
-            "public_key_pem": new_public_key_pem,
-            "kid": new_key_id,
-            "algorithm": "RS256",
-        },
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    settings.mtd_connector_key_id = result.get("kid") or new_key_id
-    settings.mtd_connector_private_key = new_private_key_pem
-    settings.mtd_connector_public_key = new_public_key_pem
-    settings.save()
-    return result
-
-
-@frappe.whitelist(allow_guest=True)
-def connector_challenge(
-    subscription_session_id: str | None = None,
-    challenge: str | None = None,
-    challenge_enc: (
-        str | None
-    ) = None,  # Ignored for now, can be used in the future if we want to encrypt the challenge callback request
-    challenge_callback_nonce: str | None = None,
-) -> dict[str, str]:
-    if not subscription_session_id or not challenge or not challenge_callback_nonce:
-        frappe.throw(_("Invalid MTD Connector challenge request."))
-
-    nonce_metadata = MTDConnectorChallengeNonce.pop(challenge_callback_nonce)
-    settings = _get_settings()
-    private_key = settings.get_private_key()
-    key_id = settings.mtd_connector_key_id
-    if (
-        not nonce_metadata
-        or not nonce_metadata.get("kid")
-        or nonce_metadata.get("kid") != key_id
-        or not private_key
-    ):
-        frappe.throw(_("Invalid or expired MTD Connector challenge nonce."))
-
-    return {
-        "subscription_session_id": subscription_session_id,
-        "kid": key_id,
-        "challenge": challenge,
-        "signature": MTDConnectorCrypto.sign_challenge(
-            private_key, subscription_session_id, challenge
-        ),
-    }
 
 
 def _connector_urls(settings=None) -> "MTDConnectorURLs":
@@ -612,28 +578,20 @@ class MTDConnectorHTTPClient:
 
     @staticmethod
     def parse_error_response(response) -> tuple[str, str]:
-        try:
-            payload = response.json()
-        except ValueError:
-            return "connector_error", response.text
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser import (
+            MTDConnectorErrorParser,
+        )
 
-        error = payload.get("error") if isinstance(payload, dict) else None
-        if isinstance(error, dict):
-            return error.get("code") or "connector_error", error.get("message") or str(
-                payload
-            )
-
-        if isinstance(payload, dict):
-            return payload.get("code") or "connector_error", payload.get(
-                "message"
-            ) or str(payload)
-
-        return "connector_error", str(payload)
+        error = MTDConnectorErrorParser.from_response(response)
+        return error.code, error.message
 
     @staticmethod
     def raise_for_error_response(response) -> None:
-        code, message = MTDConnectorHTTPClient.parse_error_response(response)
-        frappe.throw(f"{code}: {message}")
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser import (
+            MTDConnectorErrorParser,
+        )
+
+        MTDConnectorErrorParser.raise_for_response(response)
 
     @staticmethod
     def get(url: str, **kwargs) -> dict[str, Any]:
@@ -670,8 +628,8 @@ class MTDConnectorURLs:
     PRODUCT_TAG = "mtd"
     CHALLENGE_CALLBACK_PATH = (
         "/api/method/"
-        "making_tax_digital.making_tax_digital.doctype.mtd_general_settings."
-        "mtd_connector.connector_challenge"
+        "making_tax_digital.api.subscription.connector_subscription."
+        "connector_challenge"
     )
 
     def __init__(self, base_url: str | None):
