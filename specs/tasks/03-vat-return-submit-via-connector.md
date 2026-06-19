@@ -109,8 +109,6 @@ HMRC sandbox vs production is configured on mtd_connector; Frappe must not selec
 - [x] Update `making_tax_digital/www/mtd_test_api.html` — remove `run_in_hmrc_sandbox: true` from API call payloads
 - [x] Grep repo for remaining `run_in_hmrc_sandbox` references and remove or update
 
-**Note:** Methods not yet migrated to connector (`fetch_return`, liabilities, etc.) may still reference `HTTPClient` / `hmrc_config` — remove sandbox flag only; full connector migration is out of scope for this task.
-
 ### 5. Error handling
 
 - [x] Connector errors throw via `MTDConnectorHTTPClient.raise_for_error_response` → `frappe.throw("code: message")`

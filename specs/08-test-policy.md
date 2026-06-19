@@ -4,7 +4,6 @@
 Define minimum automated coverage needed to safely evolve MTD VAT behavior.
 
 ## Existing Strong Coverage
-- HMRC error parsing: `making_tax_digital/api/mtd/test_http_client.py`
 - Fraud prevention:
   - Header builder
   - Display validator
