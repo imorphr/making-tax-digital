@@ -48,7 +48,7 @@ def subscribe_to_connector(
     # Commit explicitly because the subscribe API can immediately invoke the
     # connector challenge callback, and the saved key values must be visible
     # in that callback context.
-    frappe.db.commit()
+    frappe.db.commit() # nosemgrep: It is necessary to persist the key data before the subscribe API can invoke the challenge callback, and we want to ensure that the callback can read the persisted keys in a new context.
 
     redirect_url = _settings_redirect_url()
     payload = {
