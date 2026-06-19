@@ -4,7 +4,7 @@ from datetime import date, timedelta
 import frappe
 from frappe.utils import now_datetime, get_datetime, get_url
 
-from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_connector import (
+from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
     fetch_hmrc_obligations,
 )
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import (
