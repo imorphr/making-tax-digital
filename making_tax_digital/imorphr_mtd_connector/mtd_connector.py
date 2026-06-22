@@ -433,6 +433,22 @@ def _company_mtd_setting_redirect_url(company: str) -> str:
     return get_url(f"{COMPANY_MTD_SETTING_FORM_PATH}/{quote(company)}")
 
 
+GOV_TEST_SCENARIO_HEADER = "Gov-Test-Scenario"
+
+
+def _get_incoming_gov_test_scenario_header() -> str | None:
+    request = getattr(frappe.local, "request", None)
+    if not request:
+        return None
+
+    value = request.headers.get(GOV_TEST_SCENARIO_HEADER)
+    if not value:
+        return None
+
+    value = value.strip()
+    return value or None
+
+
 def _build_hmrc_vat_jwt_headers(
     private_key_pem: str,
     *,
@@ -458,6 +474,11 @@ def _build_hmrc_vat_jwt_headers(
         .build()
     )
     headers["Authorization"] = f"Bearer {token}"
+
+    gov_test_scenario = _get_incoming_gov_test_scenario_header()
+    if gov_test_scenario:
+        headers[GOV_TEST_SCENARIO_HEADER] = gov_test_scenario
+
     return headers
 
 

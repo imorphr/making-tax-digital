@@ -106,7 +106,7 @@ function update_hmrc_connection_actions(frm, status_response) {
     if (status_response?.connected) {
         frm.add_custom_button(__("Reconnect HMRC"), () => connect_hmrc(frm));
 
-        if (frappe.boot.developer_mode) {
+        if (status_response?.hmrc_environment === "sandbox") {
             frm.add_custom_button(__("Open MTD Test Console"), () => {
                 const company = encodeURIComponent(frm.doc.company);
                 window.location.href = `/mtd_test_api?company=${company}`;

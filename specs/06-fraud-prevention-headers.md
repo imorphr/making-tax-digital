@@ -18,6 +18,7 @@ Ensure HMRC-required fraud prevention headers are generated, validated, and atta
 4. Client public IP and vendor forwarded hops must derive from request chain analysis with sensible fallback behavior.
 5. Multi-factor header value must be built from latest 2FA login metadata and stable unique reference hashing.
 6. For sandbox diagnostics, validation-feedback endpoint must be callable without re-sending fraud headers to itself.
+7. When the inbound Frappe request includes `Gov-Test-Scenario`, VAT proxy calls to mtd_connector must forward that header verbatim alongside fraud-prevention headers (sandbox test scenarios only).
 
 ## Security Considerations
 1. Fraud prevention headers are compliance-critical and must be attached to protected HMRC VAT calls by default.
