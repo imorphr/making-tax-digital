@@ -218,6 +218,44 @@ class TestMTDConnector(FrappeTestCase):
             request_headers["Gov-Client-Connection-Method"], "WEB_APP_VIA_SERVER"
         )
 
+    def test_when_gov_test_scenario_header_is_present_then_it_is_forwarded_to_connector(
+        self,
+    ):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(payload={"obligations": []})
+        mock_builder = Mock()
+        mock_builder.set_all_fraud_prevention_headers.return_value = mock_builder
+        mock_builder.build.return_value = {
+            "Gov-Client-Connection-Method": "WEB_APP_VIA_SERVER"
+        }
+        mock_frappe_request = Mock()
+        mock_frappe_request.headers = {"Gov-Test-Scenario": "QUARTERLY_NONE_MET"}
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch(
+            "making_tax_digital.api.mtd.fraud_prevention.fraud_prevention_header_builder.FraudPreventionHeaderBuilderFactory.create",
+            return_value=mock_builder,
+        ), patch(
+            "requests.request", return_value=response
+        ) as mock_http_request, patch.object(
+            frappe.local, "request", mock_frappe_request
+        ):
+            mtd_connector.fetch_hmrc_obligations(company, "2026-01-01", "2026-03-31")
+
+        request_headers = mock_http_request.call_args.kwargs["headers"]
+        self.assertEqual(
+            request_headers["Gov-Test-Scenario"], "QUARTERLY_NONE_MET"
+        )
+
     def test_when_company_has_no_vrn_then_fetch_hmrc_obligations_raises_validation_error(
         self,
     ):

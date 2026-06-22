@@ -10,6 +10,7 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 - `making_tax_digital/making_tax_digital/doctype/mtd_general_settings/mtd_general_settings.py`
 - `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.py`
 - `making_tax_digital/making_tax_digital/doctype/company_mtd_setting/company_mtd_setting.js`
+- `making_tax_digital/www/mtd_test_api.html` (sandbox HMRC VAT API test console)
 
 ## Related Specs
 - [11-hmrc-connector-vat-proxy.md](11-hmrc-connector-vat-proxy.md) — connector VAT proxy routes, JWT scopes, fraud headers
@@ -22,8 +23,10 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 4. HMRC connection status is read via connector `GET /api/v1/hmrc/vat/{vrn}/connection-status` (JWT scope `oauth.read`).
 5. Connection status UI on `Company MTD Setting` must show **Connected** / **Not Connected** from live connector state.
 6. When not connected, the form must offer **Connect HMRC**; when connected, **Reconnect HMRC** (same OAuth start flow).
-7. HMRC access tokens must never be stored in Frappe; connector encrypts tokens in `hmrc_token_store`.
-8. Protected HMRC VAT calls must fail with actionable connector error codes/messages when the VRN is not connected, not entitled, or subscription is inactive.
+7. When `get_hmrc_connection_status` returns `connected: true` and `hmrc_environment: "sandbox"`, `Company MTD Setting` must offer **Open MTD Test Console** (navigates to `/mtd_test_api?company={company}`).
+8. **Open MTD Test Console** must **not** be shown when `hmrc_environment` is `"production"`, when `connected` is `false`, or when connection-status probing degrades (missing `hmrc_environment`). Visibility must **not** depend on Frappe `developer_mode`.
+9. HMRC access tokens must never be stored in Frappe; connector encrypts tokens in `hmrc_token_store`.
+10. Protected HMRC VAT calls must fail with actionable connector error codes/messages when the VRN is not connected, not entitled, or subscription is inactive.
 
 ## Extension Guidance
 1. Add new HMRC VAT proxy integrations in `imorphr_mtd_connector/mtd_connector.py` and reuse `MTDConnectorHTTPClient`, JWT helpers, and `_build_hmrc_vat_jwt_headers`.
@@ -42,10 +45,13 @@ Provide secure, predictable access to HMRC VAT APIs via the external `mtd_connec
 - Connector config incomplete or subscription not `ACTIVE` / `UNDER_GRACE_PERIOD`.
 - VRN not entitled under subscription `quantity` (`403 auth.vrn_forbidden`).
 - Token row missing (`409 hmrc.not_connected`) or permanent refresh failure (`503 hmrc.token_refresh_failed`).
+- Connector deployment is production (`hmrc_environment: "production"`) — Test Console hidden even when connected.
+- Connection-status probe fails or config is incomplete — degraded `{ connected: false }` without `hmrc_environment` — Test Console hidden.
 
 ## Acceptance Criteria
-1. `get_hmrc_connection_status` (whitelisted on `api/mtd/vat.py`) returns `connected: true/false` from connector token-store probe.
+1. `get_hmrc_connection_status` (whitelisted on `api/mtd/vat.py`) returns connector passthrough fields including `connected` and `hmrc_environment` (`"sandbox"` or `"production"`) on success; degrades to `connected: false` on errors.
 2. `start_hmrc_oauth` (whitelisted on `api/mtd/vat.py`) returns an HMRC `authorization_url` for browser redirect.
 3. VAT proxy calls use JWT with the scope required by the connector route and include fraud-prevention headers.
 4. Error messages surface connector `code` and `message` without exposing secrets.
 5. Company MTD Setting UI reflects live connection status and offers Connect / Reconnect actions appropriately.
+6. Company MTD Setting shows **Open MTD Test Console** only when connected in sandbox; never in production or when not connected.

@@ -28,13 +28,13 @@ All HMRC VAT proxy calls from Frappe to the connector:
 3. Send `Authorization: Bearer <jwt>` plus `Gov-*` headers on the connector HTTP request.
 4. Never return private keys, raw JWTs, or HMRC tokens to the browser.
 
-Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py`.
+Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py`. Forwards inbound `Gov-Test-Scenario` when present (sandbox test scenarios).
 
 ## Implemented Routes
 
 | Frappe helper | Connector route | JWT scope | Notes |
 |---------------|-----------------|-----------|-------|
-| `get_hmrc_connection_status(company)` via `api/mtd/vat.py` | `GET /api/v1/hmrc/vat/{vrn}/connection-status` | `oauth.read` | Whitelisted; UI status probe; internal: `fetch_hmrc_connection_status` |
+| `get_hmrc_connection_status(company)` via `api/mtd/vat.py` | `GET /api/v1/hmrc/vat/{vrn}/connection-status` | `oauth.read` | Whitelisted; UI status probe; passthrough includes `hmrc_environment`; internal: `fetch_hmrc_connection_status` |
 | `start_hmrc_oauth(company)` via `api/mtd/vat.py` | `POST /api/v1/hmrc/vat/{vrn}/oauth/start` | `oauth.manage` | Whitelisted; returns `authorization_url`; internal: `start_hmrc_oauth_for_company` |
 | `fetch_hmrc_obligations(company, from, to, status?)` | `GET /api/v1/hmrc/vat/{vrn}/obligations` | `vat.read` | Internal; used by obligation sync and `HMRCVATClient.fetch_obligations` |
 | `submit_hmrc_vat_return(company, return_data)` | `POST /api/v1/hmrc/vat/{vrn}/returns` | `vat.submit` | Internal; used by `HMRCVATClient.submit_tax_return` |
@@ -56,20 +56,24 @@ Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py
 - Path: `{requester_vrn}` defaults to company VRN when omitted; `{target_vrn}` required (defaults to company VRN in `HMRCVATClient.lookup` when omitted).
 - Response: passthrough HMRC lookup JSON (includes `consultationNumber` when returned).
 
+### Connection status
+- Success response passthrough: `{ vrn, connected, hmrc_environment }` per mtd_connector `10_07`.
+- Frappe UI on `Company MTD Setting` uses `connected` for Connect/Reconnect and `hmrc_environment === "sandbox"` to gate **Open MTD Test Console**.
+
 ## Planned Routes (not yet migrated from direct HMRC)
 - `GET /api/v1/hmrc/vat/{vrn}/returns/{period_key}` — fetch return (`vat.read`)
 - Liabilities, payments, penalties — out of connector scope for current phase
 
 ## Callers
-| Caller | Method used |
-|--------|-------------|
-| `obligation_sync.sync_obligations_for_company` | `fetch_hmrc_obligations` |
-| `HMRCVATClient.fetch_obligations` | `fetch_hmrc_obligations` (after local validation) |
-| `HMRCVATClient.submit_tax_return` | `submit_hmrc_vat_return` (after local validation) |
-| `HMRCVATClient.lookup` | `check_hmrc_vrn` |
-| `MTDVATReturn.send_vat_return_to_hmrc` | `HMRCVATClient.submit_tax_return` |
-| `company_mtd_setting.js` | `api/mtd/vat.get_hmrc_connection_status`, `api/mtd/vat.start_hmrc_oauth` |
-| MTD VAT Return list sync | `sync_obligations` → per-company `fetch_hmrc_obligations` |
+| Caller | Method used | UI actions |
+|--------|-------------|------------|
+| `obligation_sync.sync_obligations_for_company` | `fetch_hmrc_obligations` | — |
+| `HMRCVATClient.fetch_obligations` | `fetch_hmrc_obligations` (after local validation) | — |
+| `HMRCVATClient.submit_tax_return` | `submit_hmrc_vat_return` (after local validation) | — |
+| `HMRCVATClient.lookup` | `check_hmrc_vrn` | — |
+| `MTDVATReturn.send_vat_return_to_hmrc` | `HMRCVATClient.submit_tax_return` | — |
+| `company_mtd_setting.js` | `get_hmrc_connection_status`, `start_hmrc_oauth` | Connect / Reconnect HMRC; Open MTD Test Console when `connected` and `hmrc_environment === "sandbox"` |
+| MTD VAT Return list sync | `sync_obligations` → per-company `fetch_hmrc_obligations` | — |
 
 ## Error Handling
 - Connector errors use the standard envelope from mtd_connector (`error.code`, `error.message`, optional `correlation_id`, `retry_after_seconds`, and `details`).
