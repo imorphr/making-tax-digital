@@ -89,11 +89,23 @@ function render_hmrc_connection_status(field, status_response, { loading = false
     const color = loading ? "blue" : status_response?.connected ? "green" : "red";
     const status_pill =
         `<span class="indicator-pill ${color}">${frappe.utils.escape_html(status_label)}</span>`;
+    const connected_help = status_response?.connected
+        ? `<div class="help-box small text-muted" style="margin-top: 8px;">` +
+              `${__(
+                  "If you no longer need this company connected to HMRC, email"
+              )} ` +
+              `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a> ` +
+              `${__(
+                  "to request disconnection. After the company is unregistered, the VRNs Used count on MTD General Settings will decrease by 1, freeing one VAT Registration Number slot on your subscription."
+              )}` +
+          `</div>`
+        : "";
 
     field.$wrapper.html(
         `<div>` +
             `<div class="control-label">${__("HMRC Connection Status")}</div>` +
             `<div style="display: flex; align-items: center; gap: 8px;">${status_pill}</div>` +
+            connected_help +
         `</div>`
     );
 }

@@ -10,6 +10,7 @@ frappe.ui.form.on("MTD General Settings", {
         frm.mtd_connector_added_buttons = {};
         frm.mtd_connector_plan_detail = null;
         render_subscription_status(frm);
+        render_support_note(frm);
         setup_connector_actions(frm);
         setup_connector_url_menu(frm);
         load_plan_detail(frm);
@@ -197,6 +198,23 @@ function render_subscription_status(frm, status_response = null) {
     field.$wrapper.find(".mtd-refresh-status").on("click", () => refresh_connector_status(frm, { notify: true }));
 }
 
+function render_support_note(frm) {
+    const field = frm.get_field("mtd_support_note_html");
+    if (!field) {
+        return;
+    }
+
+    field.$wrapper.html(
+        `<div class="help-box small text-muted">` +
+            `${__(
+                "For any questions, subscription help, or issues with MTD setup, please contact us at"
+            )} ` +
+            `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a>. ` +
+            `${__("We are happy to help.")}` +
+        `</div>`
+    );
+}
+
 function status_row(label, value, color) {
     const pill = `<span class="indicator-pill ${color}">${frappe.utils.escape_html(String(value))}</span>`;
     return status_row_html(label, pill);
@@ -254,6 +272,30 @@ function format_plan_price(price, currency) {
     return symbol ? `${symbol}${price}` : [price, (currency || "").toUpperCase()].filter(Boolean).join(" ");
 }
 
+function format_total_plan_cost(plan, quantity) {
+    if (!plan || plan.price === undefined || plan.price === null || plan.price === "") {
+        return "";
+    }
+
+    const qty = Number(quantity);
+    if (!qty || qty < 1) {
+        return "";
+    }
+
+    return format_plan_price(Number(plan.price) * qty, plan.currency);
+}
+
+function update_subscribe_dialog_total_cost(dialog, plans) {
+    const field = dialog.fields_dict.total_cost;
+    if (!field) {
+        return;
+    }
+
+    const plan = plans.find((item) => item.plan_id === dialog.get_value("plan_id"));
+    const total = format_total_plan_cost(plan, dialog.get_value("quantity"));
+    dialog.set_value("total_cost", total || __("—"));
+}
+
 function format_status_label(status) {
     return String(status || "")
         .toLowerCase()
@@ -306,7 +348,8 @@ async function show_subscribe_dialog(frm, status) {
         label: format_plan_value(plan) || plan.plan_id
     }));
 
-    const dialog = new frappe.ui.Dialog({
+    let dialog;
+    dialog = new frappe.ui.Dialog({
         title: status === "EXPIRED" ? __("Resubscribe to MTD Connector") : __("Subscribe to MTD Connector"),
         fields: [
             {
@@ -315,14 +358,30 @@ async function show_subscribe_dialog(frm, status) {
                 label: __("Plan"),
                 options: plan_options,
                 default: frm.doc.mtd_connector_plan_id || plans[0].plan_id,
-                reqd: 1
+                reqd: 1,
+                onchange() {
+                    update_subscribe_dialog_total_cost(dialog, plans);
+                }
             },
             {
                 fieldname: "quantity",
                 fieldtype: "Int",
-                label: __("Supported VRN Quantity"),
+                label: __("Supported VAT Registration Number Quantity"),
+                description: __(
+                    "Set how many VAT Registration Numbers (VRNs) this subscription should support. " +
+                    "Each company you connect to HMRC uses one VRN from this limit."
+                ),
                 default: frm.doc.mtd_connector_vrn_quantity || 1,
-                reqd: 1
+                reqd: 1,
+                onchange() {
+                    update_subscribe_dialog_total_cost(dialog, plans);
+                }
+            },
+            {
+                fieldname: "total_cost",
+                fieldtype: "Data",
+                label: __("Total Cost"),
+                read_only: 1
             }
         ],
         primary_action_label: __("Continue to Stripe Checkout"),
@@ -332,6 +391,7 @@ async function show_subscribe_dialog(frm, status) {
         }
     });
     dialog.show();
+    update_subscribe_dialog_total_cost(dialog, plans);
 }
 
 async function subscribe_to_connector(frm, plan_id, quantity) {

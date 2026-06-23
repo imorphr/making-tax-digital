@@ -142,6 +142,9 @@ async function submit_return_to_hmrc(frm) {
         args: {
             return_name: frm.doc.name,
         },
+        freeze: true,
+        freeze_message: __("Submitting VAT Return to HMRC..."),
+        btn: frm.page.btn_primary,
         callback: function (r) {
             frappe.msgprint(__("VAT Return submitted to HMRC."));
             frm.reload_doc();
