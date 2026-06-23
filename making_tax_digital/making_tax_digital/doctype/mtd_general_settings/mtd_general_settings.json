@@ -8,6 +8,7 @@
   "section_break_kopm",
   "mtd_connector_tenant_id",
   "mtd_connector_subscription_status_html",
+  "mtd_support_note_html",
   "mtd_connector_url",
   "mtd_connector_plan_id",
   "mtd_connector_vrn_quantity",
@@ -63,6 +64,11 @@
    "fieldname": "mtd_connector_subscription_status_html",
    "fieldtype": "HTML",
    "label": "Subscription Status"
+  },
+  {
+   "fieldname": "mtd_support_note_html",
+   "fieldtype": "HTML",
+   "label": "Support"
   },
   {
    "fieldname": "section_break_azxj",
@@ -123,7 +129,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-06-12 14:04:40.302774",
+ "modified": "2026-06-23 18:30:40.302774",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",
