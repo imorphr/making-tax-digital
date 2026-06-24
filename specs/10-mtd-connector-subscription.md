@@ -37,6 +37,7 @@ Integrate this Frappe app with the external `mtd_connector` service subscription
    - subscription expiry
    - grace period end
    - VRNs used
+   - VRN registrations (`vrn_registrations`)
 5. Display connector-owned subscription state by calling `GET /api/v1/tenants/me/subscriptions/{plan_id}` from the Frappe backend and rendering the returned data on `MTD General Settings`.
 6. Fetch plans from `GET /api/v1/plans?product_tag=mtd`; do not hardcode Stripe price IDs.
 7. Use `frappe.utils.get_url()` as the site identity.
@@ -158,6 +159,14 @@ sequenceDiagram
 6. Provide a Check Subscription Status action whenever complete local connector configuration exists.
 7. Show Rotate Keys only when live subscription status is `ACTIVE`.
 8. Display connector error codes and messages to the user via `MTDConnectorErrorParser` (meaningful modal title plus multi-line body when structured `details` are present).
+9. When live subscription status is `ACTIVE`, render VRN entitlement from the status response `vrn_registrations` list (connector-owned; not persisted in Frappe):
+   - Show **VRNs Used** as `{vrn_used} of {quantity}` with a red indicator when `vrn_used >= quantity`, otherwise green.
+   - Split `vrn_registrations` by the connector `entitled` flag (`entitled = index < quantity`).
+   - Show **Entitled VRNs** as green `indicator-pill` elements (one pill per entitled VRN).
+   - Show **Over-limit VRNs** as red `indicator-pill` elements only when at least one registration has `entitled = false`.
+   - When `vrn_used > quantity`, show a help note explaining that over-limit VRNs cannot be used for HMRC until the subscription quantity is increased or unused VRNs are disconnected via support.
+   - Do **not** show entitled or over-limit VRN pills when status is not `ACTIVE`, even though the connector returns `vrn_registrations` for all stored statuses.
+   - When `vrn_registrations` is absent (older connector), show only **VRNs Used** without VRN pill lists.
 
 ## Subscription Status Refresh Flow
 1. Browser JavaScript must not call `mtd_connector` directly for subscription status.
@@ -266,6 +275,8 @@ sequenceDiagram
 - Subscription status remains `PAYMENT_IN_PROGRESS`.
 - Status endpoint returns `PAYMENT_PENDING`, allowing the user to complete payment.
 - Status endpoint returns `EXPIRED`, allowing resubscribe.
+- Status response includes `vrn_registrations` with `entitled` derived from registration order and `quantity`; UI shows VRN pills only when status is `ACTIVE`.
+- `vrn_used > quantity` with over-limit registrations; UI shows red over-limit pills and an explanatory help note.
 - Key rotation succeeds in connector but local save fails; surface a clear error because future JWT calls depend on local key state.
 
 ## Testing Requirements
@@ -289,3 +300,4 @@ sequenceDiagram
 4. The public challenge callback cannot be used to sign arbitrary messages without an active one-time nonce.
 5. Key rotation is available only for an `ACTIVE` subscription and switches local signing to the new key after connector success.
 6. Connector raw error codes/messages are visible to the user when operations fail.
+7. When subscription status is `ACTIVE`, entitled and over-limit VRNs from `vrn_registrations` are shown as colored pills without persisting connector-owned state in Frappe.
