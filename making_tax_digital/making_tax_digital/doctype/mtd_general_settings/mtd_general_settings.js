@@ -274,9 +274,7 @@ function render_over_limit_vrn_note(quantity) {
     return (
         `<div class="help-box small text-muted" style="grid-column: 1 / -1; margin-top: 8px;">` +
         `${__(
-            "You have registered more VAT Registration Numbers (VRNs) than your subscription supports ({0}). " +
-                "Only the entitled VRNs above can be used for HMRC connection and filing. " +
-                "Increase your subscription quantity or contact support@imorphr.com to disconnect unused VRNs.",
+            "You have registered more VAT Registration Numbers (VRNs) than your subscription supports ({0}). Only the entitled VRNs above can be used for HMRC connection and filing. Increase your subscription quantity or contact support@imorphr.com to disconnect unused VRNs.",
             [quantity]
         )}` +
         `</div>`
@@ -424,8 +422,7 @@ async function show_subscribe_dialog(frm, status) {
                 fieldtype: "Int",
                 label: __("Supported VAT Registration Number Quantity"),
                 description: __(
-                    "Set how many VAT Registration Numbers (VRNs) this subscription should support. " +
-                    "Each company you connect to HMRC uses one VRN from this limit."
+                    "Set how many VAT Registration Numbers (VRNs) this subscription should support. Each company you connect to HMRC uses one VRN from this limit."
                 ),
                 default: frm.doc.mtd_connector_vrn_quantity || 1,
                 reqd: 1,
