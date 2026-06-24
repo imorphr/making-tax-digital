@@ -57,8 +57,14 @@ Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py
 - Response: passthrough HMRC lookup JSON (includes `consultationNumber` when returned).
 
 ### Connection status
-- Success response passthrough: `{ vrn, connected, hmrc_environment }` per mtd_connector `10_07`.
-- Frappe UI on `Company MTD Setting` uses `connected` for Connect/Reconnect and `hmrc_environment === "sandbox"` to gate **Open MTD Test Console**.
+- Success response passthrough: `{ vrn, status, hmrc_environment }` per mtd_connector `10_07`.
+  - `status`: `not_connected` \| `connected` \| `blocked` (replaces boolean `connected`).
+  - `blocked`: VRN in registry but `index >= quantity` (over entitlement).
+- Frappe UI on `Company MTD Setting` uses `status` for labels, actions, and help copy:
+  - `connected` → Reconnect HMRC; **Open MTD Test Console** when `hmrc_environment === "sandbox"`.
+  - `not_connected` → Connect HMRC.
+  - `blocked` → no HMRC actions; short over-limit help note.
+  - `unknown` → Frappe-local degrade on probe failure; no HMRC actions; **Unable to check** label.
 
 ## Planned Routes (not yet migrated from direct HMRC)
 - `GET /api/v1/hmrc/vat/{vrn}/returns/{period_key}` — fetch return (`vat.read`)
@@ -72,7 +78,7 @@ Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py
 | `HMRCVATClient.submit_tax_return` | `submit_hmrc_vat_return` (after local validation) | — |
 | `HMRCVATClient.lookup` | `check_hmrc_vrn` | — |
 | `MTDVATReturn.send_vat_return_to_hmrc` | `HMRCVATClient.submit_tax_return` | — |
-| `company_mtd_setting.js` | `get_hmrc_connection_status`, `start_hmrc_oauth` | Connect / Reconnect HMRC; Open MTD Test Console when `connected` and `hmrc_environment === "sandbox"` |
+| `company_mtd_setting.js` | `get_hmrc_connection_status`, `start_hmrc_oauth` | Connect / Reconnect HMRC by `status`; Open MTD Test Console when `status === "connected"` and `hmrc_environment === "sandbox"` |
 | MTD VAT Return list sync | `sync_obligations` → per-company `fetch_hmrc_obligations` | — |
 
 ## Error Handling
@@ -85,7 +91,7 @@ Helper: `_build_hmrc_vat_jwt_headers` in `imorphr_mtd_connector/mtd_connector.py
 - `correlation_id` is logged only, not shown in the user message.
 - Errors without displayable `details` use the same single-line `message (code)` format.
 - Bulk obligation sync catches per-company exceptions and lists failed companies (existing pattern).
-- `get_hmrc_connection_status` degrades to `connected: false` on errors (UI probe only).
+- `get_hmrc_connection_status` degrades to `status: "unknown"` on errors (UI probe only); missing VRN degrades to `status: "not_connected"`.
 
 ## Acceptance Criteria
 1. Obligation sync and `HMRCVATClient.fetch_obligations` do not call HMRC directly.

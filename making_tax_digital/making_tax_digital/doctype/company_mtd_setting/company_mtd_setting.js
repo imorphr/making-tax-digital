@@ -3,6 +3,25 @@
 
 const MTD_VAT_METHOD = "making_tax_digital.api.mtd.vat";
 
+const HMRC_CONNECTION_STATUS = {
+    connected: {
+        label: __("Connected"),
+        color: "green"
+    },
+    not_connected: {
+        label: __("Not Connected"),
+        color: "red"
+    },
+    blocked: {
+        label: __("Blocked"),
+        color: "red"
+    },
+    unknown: {
+        label: __("Unable to check"),
+        color: "gray"
+    }
+};
+
 frappe.ui.form.on("Company MTD Setting", {
     refresh(frm) {
         show_box_settings_if_form_is_not_new(frm);
@@ -75,37 +94,52 @@ async function refresh_hmrc_connection_status(frm) {
         render_hmrc_connection_status(field, response.message);
         update_hmrc_connection_actions(frm, response.message);
     } catch (e) {
-        render_hmrc_connection_status(field, { connected: false });
-        update_hmrc_connection_actions(frm, { connected: false });
+        const degraded = { status: "unknown" };
+        render_hmrc_connection_status(field, degraded);
+        update_hmrc_connection_actions(frm, degraded);
     }
 }
 
+function get_hmrc_connection_status_display(status_response, { loading = false } = {}) {
+    if (loading) {
+        return { label: __("Checking..."), color: "blue" };
+    }
+
+    const status = status_response?.status || "not_connected";
+    return HMRC_CONNECTION_STATUS[status] || HMRC_CONNECTION_STATUS.not_connected;
+}
+
 function render_hmrc_connection_status(field, status_response, { loading = false } = {}) {
-    const status_label = loading
-        ? __("Checking...")
-        : status_response?.connected
-          ? __("Connected")
-          : __("Not Connected");
-    const color = loading ? "blue" : status_response?.connected ? "green" : "red";
+    const { label, color } = get_hmrc_connection_status_display(status_response, { loading });
     const status_pill =
-        `<span class="indicator-pill ${color}">${frappe.utils.escape_html(status_label)}</span>`;
-    const connected_help = status_response?.connected
-        ? `<div class="help-box small text-muted" style="margin-top: 8px;">` +
-              `${__(
-                  "If you no longer need this company connected to HMRC, email"
-              )} ` +
-              `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a> ` +
-              `${__(
-                  "to request disconnection. After the company is unregistered, the VRNs Used count on MTD General Settings will decrease by 1, freeing one VAT Registration Number slot on your subscription."
-              )}` +
-          `</div>`
-        : "";
+        `<span class="indicator-pill ${color}">${frappe.utils.escape_html(label)}</span>`;
+
+    let help_html = "";
+    if (status_response?.status === "connected") {
+        help_html =
+            `<div class="help-box small text-muted" style="margin-top: 8px;">` +
+            `${__(
+                "If you no longer need this company connected to HMRC, email"
+            )} ` +
+            `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a> ` +
+            `${__(
+                "to request disconnection. After the company is unregistered, the VRNs Used count on MTD General Settings will decrease by 1, freeing one VAT Registration Number slot on your subscription."
+            )}` +
+            `</div>`;
+    } else if (status_response?.status === "blocked") {
+        help_html =
+            `<div class="help-box small text-muted" style="margin-top: 8px;">` +
+            `${__(
+                "This VRN exceeds your subscription quantity. Increase your plan on MTD General Settings or contact support@imorphr.com."
+            )}` +
+            `</div>`;
+    }
 
     field.$wrapper.html(
         `<div>` +
             `<div class="control-label">${__("HMRC Connection Status")}</div>` +
             `<div style="display: flex; align-items: center; gap: 8px;">${status_pill}</div>` +
-            connected_help +
+            help_html +
         `</div>`
     );
 }
@@ -115,7 +149,9 @@ function update_hmrc_connection_actions(frm, status_response) {
         return;
     }
 
-    if (status_response?.connected) {
+    const status = status_response?.status;
+
+    if (status === "connected") {
         frm.add_custom_button(__("Reconnect HMRC"), () => connect_hmrc(frm));
 
         if (status_response?.hmrc_environment === "sandbox") {
@@ -127,7 +163,9 @@ function update_hmrc_connection_actions(frm, status_response) {
         return;
     }
 
-    frm.add_custom_button(__("Connect HMRC"), () => connect_hmrc(frm));
+    if (status === "not_connected") {
+        frm.add_custom_button(__("Connect HMRC"), () => connect_hmrc(frm));
+    }
 }
 
 async function connect_hmrc(frm) {
@@ -146,4 +184,3 @@ async function connect_hmrc(frm) {
         // frappe.call surfaces connector errors to the user
     }
 }
-

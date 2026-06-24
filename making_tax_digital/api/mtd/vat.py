@@ -170,12 +170,12 @@ class HMRCVATClient:
         _assert_has_company_mtd_setting_permission(company_name, "read")
         vrn = _get_company_vrn(company_name)
         if not vrn:
-            return {"vrn": None, "connected": False}
+            return {"vrn": None, "status": "not_connected"}
 
         try:
             return fetch_hmrc_connection_status(company_name)
         except Exception:
-            return {"vrn": vrn, "connected": False}
+            return {"vrn": vrn, "status": "unknown"}
 
     def start_oauth(self) -> dict[str, Any]:
         from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
