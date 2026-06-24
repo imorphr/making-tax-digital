@@ -169,6 +169,8 @@ function render_subscription_status(frm, status_response = null) {
         rows.push(status_row_html(__("Plan"), plan_pill));
     }
 
+    let over_limit_note_html = "";
+
     if (status === "ACTIVE") {
         const expires = format_local_datetime(status_response?.subscription_expires_at);
         if (expires) {
@@ -186,13 +188,28 @@ function render_subscription_status(frm, status_response = null) {
                     at_capacity ? "red" : "green"
                 )
             );
+
+            const registrations = status_response?.vrn_registrations || [];
+            const entitled_vrns = registrations.filter((registration) => registration.entitled);
+            const over_limit_vrns = registrations.filter((registration) => !registration.entitled);
+
+            if (registrations.length) {
+                rows.push(vrn_pills_row(__("Entitled VRNs"), entitled_vrns, "green"));
+                if (over_limit_vrns.length) {
+                    rows.push(vrn_pills_row(__("Over-limit VRNs"), over_limit_vrns, "red"));
+                }
+            }
+
+            if (vrn_used > quantity) {
+                over_limit_note_html = render_over_limit_vrn_note(quantity);
+            }
         }
     }
 
     field.$wrapper.html(
         `<div class="mtd-connector-status" ` +
             `style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 24px; margin-bottom: 15px;">` +
-            `${rows.join("")}</div>`
+            `${rows.join("")}${over_limit_note_html}</div>`
     );
 
     field.$wrapper.find(".mtd-refresh-status").on("click", () => refresh_connector_status(frm, { notify: true }));
@@ -224,6 +241,45 @@ function status_row_html(label, value_html) {
     return (
         `<div><div class="control-label">${label}</div>` +
         `<div style="display: flex; align-items: center; gap: 8px;">${value_html}</div></div>`
+    );
+}
+
+function vrn_pill(vrn, color) {
+    return (
+        `<span class="indicator-pill ${color}" style="margin-right: 6px; margin-bottom: 6px;">` +
+        `${frappe.utils.escape_html(vrn)}</span>`
+    );
+}
+
+function vrn_pills_row(label, registrations, color) {
+    if (!registrations.length) {
+        return "";
+    }
+
+    const pills = registrations
+        .map((registration) => vrn_pill(registration.vrn, color))
+        .join("");
+
+    return (
+        `<div style="grid-column: 1 / -1;">` +
+        status_row_html(
+            label,
+            `<div style="display: flex; flex-wrap: wrap; gap: 4px;">${pills}</div>`
+        ) +
+        `</div>`
+    );
+}
+
+function render_over_limit_vrn_note(quantity) {
+    return (
+        `<div class="help-box small text-muted" style="grid-column: 1 / -1; margin-top: 8px;">` +
+        `${__(
+            "You have registered more VAT Registration Numbers (VRNs) than your subscription supports ({0}). " +
+                "Only the entitled VRNs above can be used for HMRC connection and filing. " +
+                "Increase your subscription quantity or contact support@imorphr.com to disconnect unused VRNs.",
+            [quantity]
+        )}` +
+        `</div>`
     );
 }
 
