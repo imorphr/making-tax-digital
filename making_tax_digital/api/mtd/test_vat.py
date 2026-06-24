@@ -242,7 +242,8 @@ class TestHMRCVATOAuth(FrappeTestCase):
     ):
         mock_fetch_hmrc_connection_status.return_value = {
             "vrn": "123456789",
-            "connected": True,
+            "status": "connected",
+            "hmrc_environment": "sandbox",
         }
 
         with patch(
@@ -251,7 +252,7 @@ class TestHMRCVATOAuth(FrappeTestCase):
         ):
             result = HMRCVATClient.get_connection_status("Test Company")
 
-        self.assertTrue(result["connected"])
+        self.assertEqual(result["status"], "connected")
         mock_fetch_hmrc_connection_status.assert_called_once_with("Test Company")
 
     @patch(
@@ -288,7 +289,11 @@ class TestHMRCVATOAuth(FrappeTestCase):
             mtd_connector_public_key="public-pem",
         )
         response = self._mock_response(
-            payload={"vrn": "123456789", "connected": True}
+            payload={
+                "vrn": "123456789",
+                "status": "connected",
+                "hmrc_environment": "sandbox",
+            }
         )
 
         with patch.object(
@@ -298,7 +303,7 @@ class TestHMRCVATOAuth(FrappeTestCase):
         ) as mock_request:
             result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertTrue(result["connected"])
+        self.assertEqual(result["status"], "connected")
         mock_build_jwt.assert_called_once_with(
             "private-pem",
             kid="kid-1",
@@ -319,9 +324,9 @@ class TestHMRCVATOAuth(FrappeTestCase):
 
         result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": None, "connected": False})
+        self.assertEqual(result, {"vrn": None, "status": "not_connected"})
 
-    def test_when_connector_config_is_incomplete_then_hmrc_connection_status_is_not_connected(
+    def test_when_connector_config_is_incomplete_then_hmrc_connection_status_is_unknown(
         self,
     ):
         company = self._create_company_with_vrn("123456789")
@@ -332,7 +337,31 @@ class TestHMRCVATOAuth(FrappeTestCase):
 
         result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": "123456789", "connected": False})
+        self.assertEqual(result, {"vrn": "123456789", "status": "unknown"})
+
+    def test_when_hmrc_connection_status_is_blocked_then_status_is_passthrough(self):
+        company = self._create_company_with_vrn("123456789")
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            payload={
+                "vrn": "123456789",
+                "status": "blocked",
+                "hmrc_environment": "sandbox",
+            }
+        )
+
+        with patch("requests.request", return_value=response):
+            result = vat.get_hmrc_connection_status(company=company)
+
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["hmrc_environment"], "sandbox")
 
     def test_when_hmrc_oauth_is_started_then_backend_signs_oauth_manage_jwt(self):
         from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
@@ -403,7 +432,7 @@ class TestHMRCVATOAuth(FrappeTestCase):
 
         self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
 
-    def test_when_hmrc_connection_status_request_fails_then_not_connected_is_returned(self):
+    def test_when_hmrc_connection_status_request_fails_then_unknown_is_returned(self):
         company = self._create_company_with_vrn("123456789")
         self._set_settings(
             mtd_connector_url="https://connector.example.com",
@@ -426,4 +455,4 @@ class TestHMRCVATOAuth(FrappeTestCase):
         with patch("requests.request", return_value=response):
             result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": "123456789", "connected": False})
+        self.assertEqual(result, {"vrn": "123456789", "status": "unknown"})
