@@ -86,11 +86,17 @@ function should_show_subscribe_action(frm, status_response) {
         return true;
     }
 
-    return status_response?.status === "EXPIRED";
+    const status = status_response?.status;
+    return status === "PAYMENT_PENDING" || status === "EXPIRED";
 }
 
 function add_subscribe_button(frm, status) {
-    const label = status === "EXPIRED" ? __("Resubscribe") : __("Subscribe");
+    let label = __("Subscribe");
+    if (status === "EXPIRED") {
+        label = __("Resubscribe");
+    } else if (status === "PAYMENT_PENDING") {
+        label = __("Complete Payment");
+    }
     add_connector_button(frm, label, () => show_subscribe_dialog(frm, status));
 }
 
@@ -404,7 +410,12 @@ async function show_subscribe_dialog(frm, status) {
 
     let dialog;
     dialog = new frappe.ui.Dialog({
-        title: status === "EXPIRED" ? __("Resubscribe to MTD Connector") : __("Subscribe to MTD Connector"),
+        title:
+            status === "EXPIRED"
+                ? __("Resubscribe to MTD Connector")
+                : status === "PAYMENT_PENDING"
+                  ? __("Complete Payment for MTD Connector")
+                  : __("Subscribe to MTD Connector"),
         fields: [
             {
                 fieldname: "plan_id",
