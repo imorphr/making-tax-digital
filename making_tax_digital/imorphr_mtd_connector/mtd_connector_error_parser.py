@@ -8,6 +8,13 @@ import frappe
 from frappe import _
 
 MAX_HMRC_ERRORS = 10
+GENERIC_CONNECTOR_ERROR_CODES = frozenset(
+    {
+        "connector_error",
+        "connector.connection_failed",
+        "connector.invalid_response",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -22,20 +29,25 @@ class MTDConnectorError:
 class MTDConnectorErrorParser:
     @classmethod
     def from_response(cls, response) -> MTDConnectorError:
+        status_code = getattr(response, "status_code", None)
+
         try:
             payload = response.json()
         except ValueError:
             return MTDConnectorError(
                 code="connector_error",
-                message=response.text or _("MTD Connector request failed."),
+                message=cls._message_from_non_json_response(response, status_code),
             )
 
         if isinstance(payload, dict):
             error = payload.get("error")
             if isinstance(error, dict):
                 return MTDConnectorError(
-                    code=error.get("code") or "connector_error",
-                    message=error.get("message") or str(payload),
+                    code=cls._normalize_code(error.get("code")),
+                    message=cls._resolve_message(
+                        error.get("message"),
+                        status_code=status_code,
+                    ),
                     correlation_id=error.get("correlation_id"),
                     retry_after_seconds=cls._coerce_retry_after_seconds(
                         error.get("retry_after_seconds")
@@ -44,13 +56,16 @@ class MTDConnectorErrorParser:
                 )
 
             return MTDConnectorError(
-                code=payload.get("code") or "connector_error",
-                message=payload.get("message") or str(payload),
+                code=cls._normalize_code(payload.get("code")),
+                message=cls._resolve_message(
+                    payload.get("message"),
+                    status_code=status_code,
+                ),
             )
 
         return MTDConnectorError(
             code="connector_error",
-            message=str(payload),
+            message=cls._resolve_message(str(payload), status_code=status_code),
         )
 
     @classmethod
@@ -90,7 +105,7 @@ class MTDConnectorErrorParser:
         ):
             return f"HMRC {hmrc_code}"
 
-        code = error.code or ""
+        code = cls._normalize_code(error.code)
         title_by_prefix = (
             ("hmrc.", _("HMRC Error")),
             ("subscription.", _("Subscription Error")),
@@ -99,10 +114,14 @@ class MTDConnectorErrorParser:
             ("rate_limit.", _("Rate Limit Exceeded")),
             ("plans.", _("Plan Error")),
             ("webhook.", _("Webhook Error")),
+            ("connector.", _("Connection Error")),
         )
         for prefix, title in title_by_prefix:
             if code.startswith(prefix):
                 return title
+
+        if code in GENERIC_CONNECTOR_ERROR_CODES:
+            return _("Connection Error")
 
         return _("MTD Connector Error")
 
@@ -123,6 +142,27 @@ class MTDConnectorErrorParser:
             title=f"MTD Connector error: {error.code}",
             message=frappe.as_json(log_payload),
         )
+
+    @classmethod
+    def raise_connection_error(cls, exc: Exception | None = None) -> None:
+        message = _(
+            "Could not reach MTD Connector. Check the connector URL in MTD General Settings and try again."
+        )
+        if exc and str(exc).strip():
+            message = _("Could not reach MTD Connector. Detailed error description: {0}").format(str(exc))
+
+        error = MTDConnectorError(code="connector.connection_failed", message=message)
+        cls.log_error(error)
+        frappe.throw(message, title=_("Connection Error"))
+
+    @classmethod
+    def raise_invalid_json_response(cls) -> None:
+        message = _(
+            "MTD Connector returned an invalid response. Check the connector URL."
+        )
+        error = MTDConnectorError(code="connector.invalid_response", message=message)
+        cls.log_error(error)
+        frappe.throw(message, title=_("Connection Error"))
 
     @classmethod
     def raise_for_response(cls, response) -> None:
@@ -286,17 +326,94 @@ class MTDConnectorErrorParser:
         *,
         path: str | None = None,
     ) -> str:
-        code_suffix = code
+        normalized_code = cls._normalize_code(code)
+        resolved_message = (
+            message.strip()
+            if cls._is_meaningful_message(message)
+            else cls._fallback_message_for_status(None)
+        )
+
+        if cls._should_hide_code_suffix(normalized_code, resolved_message):
+            return resolved_message
+
+        code_suffix = normalized_code
         if cls._is_non_empty_string(path):
-            code_suffix = f"{code}, {path}"
+            code_suffix = f"{normalized_code}, {path}"
 
-        if cls._is_non_empty_string(message):
-            return f"{message} ({code_suffix})"
+        if resolved_message.lower() == normalized_code.lower():
+            return resolved_message
 
-        if cls._is_non_empty_string(path):
-            return f"{code} ({path})"
+        return f"{resolved_message} ({code_suffix})"
 
-        return code
+    @classmethod
+    def _message_from_non_json_response(cls, response, status_code: int | None) -> str:
+        text = (getattr(response, "text", None) or "").strip()
+        if cls._looks_like_html(text):
+            return cls._fallback_message_for_status(status_code)
+        return cls._resolve_message(text, status_code=status_code)
+
+    @classmethod
+    def _resolve_message(
+        cls,
+        message: Any,
+        *,
+        status_code: int | None = None,
+    ) -> str:
+        if cls._is_meaningful_message(message):
+            return message.strip()
+        return cls._fallback_message_for_status(status_code)
+
+    @classmethod
+    def _fallback_message_for_status(cls, status_code: int | None) -> str:
+        if status_code == 404:
+            return _(
+                "The MTD Connector URL could not be found. Check the URL in MTD General Settings."
+            )
+        if status_code in {502, 503, 504}:
+            return _("The MTD Connector is unavailable. Try again later.")
+        if status_code is not None and status_code >= 400:
+            return _(
+                "The MTD Connector rejected the request. Check the connector URL and try again."
+            )
+        return _(
+            "Could not connect to the MTD Connector. Check the connector URL in MTD General Settings and try again."
+        )
+
+    @classmethod
+    def _normalize_code(cls, code: Any) -> str:
+        if cls._is_non_empty_string(code):
+            return code.strip()
+        if code is not None and code is not False:
+            return str(code)
+        return "connector_error"
+
+    @classmethod
+    def _is_meaningful_message(cls, message: Any) -> bool:
+        if not cls._is_non_empty_string(message):
+            return False
+
+        normalized = message.strip().lower()
+        if normalized in {"connector_error", "error", "unknown"}:
+            return False
+        if cls._looks_like_html(message):
+            return False
+        if normalized.startswith("{") and normalized.endswith("}"):
+            return False
+
+        return True
+
+    @classmethod
+    def _looks_like_html(cls, value: str) -> bool:
+        stripped = value.strip().lower()
+        return (
+            stripped.startswith("<!doctype")
+            or stripped.startswith("<html")
+            or "<body" in stripped
+        )
+
+    @classmethod
+    def _should_hide_code_suffix(cls, code: str, message: str) -> bool:
+        return code in GENERIC_CONNECTOR_ERROR_CODES
 
     @staticmethod
     def _is_non_empty_string(value: Any) -> bool:

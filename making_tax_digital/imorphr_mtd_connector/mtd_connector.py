@@ -632,13 +632,21 @@ class MTDConnectorHTTPClient:
                 **kwargs,
             )
         except requests.RequestException as exc:
-            frappe.throw(_("Could not reach MTD Connector: {0}").format(str(exc)))
+            from making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser import (
+                MTDConnectorErrorParser,
+            )
+
+            MTDConnectorErrorParser.raise_connection_error(exc)
 
         if 200 <= response.status_code < 300:
             try:
                 return response.json()
             except ValueError:
-                frappe.throw(_("MTD Connector returned an invalid JSON response."))
+                from making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser import (
+                    MTDConnectorErrorParser,
+                )
+
+                MTDConnectorErrorParser.raise_invalid_json_response()
 
         MTDConnectorHTTPClient.raise_for_error_response(response)
         return {}

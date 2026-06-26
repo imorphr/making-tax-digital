@@ -115,21 +115,17 @@ function add_connector_button(frm, label, handler) {
 }
 
 async function refresh_connector_status(frm, { notify = false } = {}) {
-    try {
-        const response = await frappe.call({
-            method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_subscription_status`
+    const response = await frappe.call({
+        method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_subscription_status`
+    });
+    frm.mtd_connector_status = response.message;
+    render_subscription_status(frm, response.message);
+    update_status_driven_actions(frm, response.message);
+    if (notify) {
+        frappe.show_alert({
+            message: __("Subscription status refreshed."),
+            indicator: "green"
         });
-        frm.mtd_connector_status = response.message;
-        render_subscription_status(frm, response.message);
-        update_status_driven_actions(frm, response.message);
-        if (notify) {
-            frappe.show_alert({
-                message: __("Subscription status refreshed."),
-                indicator: "green"
-            });
-        }
-    } catch (e) {
-        render_connector_setup_message(frm, __("Could not refresh MTD Connector subscription status."));
     }
 }
 
