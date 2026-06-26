@@ -6,3 +6,4 @@ tags
 node_modules
 __pycache__
 /making_tax_digital/public/dist/
+scripts/create_mtd_site.sh
