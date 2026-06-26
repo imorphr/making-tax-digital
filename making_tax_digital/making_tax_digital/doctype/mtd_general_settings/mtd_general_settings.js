@@ -18,12 +18,7 @@ frappe.ui.form.on("MTD General Settings", {
 });
 
 function setup_connector_url_menu(frm) {
-    if (frm.mtd_connector_url_menu_added || !frappe.model.can_write(frm.doctype)) {
-        return;
-    }
-
     frm.page.add_menu_item(__("Set MTD Connector URL"), () => show_set_connector_url_dialog(frm));
-    frm.mtd_connector_url_menu_added = true;
 }
 
 async function show_set_connector_url_dialog(frm) {
@@ -58,17 +53,14 @@ async function save_connector_url(frm, url) {
     frm.set_value("mtd_connector_url", connector_url);
     await frm.save();
     await frm.reload_doc();
-    frappe.show_alert({
-        message: __("MTD Connector URL saved."),
-        indicator: "green"
-    });
 }
 
 function setup_connector_actions(frm) {
     if (!frm.doc.mtd_connector_url) {
         render_connector_setup_message(
             frm,
-            __("Set the MTD Connector URL from the menu (⋯) to subscribe.")
+            __("Set the MTD Connector URL from the menu (⋯) to subscribe."),
+            "red"
         );
         return;
     }
@@ -371,10 +363,10 @@ function format_local_datetime(utc_string) {
     return Number.isNaN(parsed.getTime()) ? utc_string : parsed.toLocaleString();
 }
 
-function render_connector_setup_message(frm, message) {
+function render_connector_setup_message(frm, message, color = "blue") {
     if (!frm.dashboard) return;
     frm.dashboard.clear_headline();
-    frm.dashboard.set_headline(message);
+    frm.dashboard.set_headline(message, color);
 }
 
 function status_color(status) {

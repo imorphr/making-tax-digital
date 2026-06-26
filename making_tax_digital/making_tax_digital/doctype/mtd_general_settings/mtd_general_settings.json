@@ -75,11 +75,13 @@
    "fieldtype": "Section Break"
   },
   {
+   "default": "https://mtd.imorphr.com",
    "fieldname": "mtd_connector_url",
    "fieldtype": "Data",
    "hidden": 1,
    "label": "URL",
-   "options": "URL"
+   "options": "URL",
+   "reqd": 1
   },
   {
    "fieldname": "mtd_connector_tenant_id",
@@ -129,7 +131,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-06-23 18:30:40.302774",
+ "modified": "2026-06-26 10:05:46.963463",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",
