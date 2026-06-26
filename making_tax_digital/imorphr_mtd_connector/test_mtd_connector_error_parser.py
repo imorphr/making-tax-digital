@@ -219,6 +219,54 @@ class TestMTDConnectorErrorParser(FrappeTestCase):
         self.assertEqual(error.code, "connector_error")
         self.assertEqual(error.message, "upstream unavailable")
 
+    def test_when_response_is_html_then_user_friendly_connection_message_is_used(self):
+        response = self._mock_response(
+            status_code=404,
+            text="<html><body>Not Found</body></html>",
+        )
+        response.json.side_effect = ValueError("not json")
+
+        error = MTDConnectorErrorParser.from_response(response)
+
+        self.assertEqual(error.code, "connector_error")
+        self.assertIn("MTD Connector URL could not be found", error.message)
+        self.assertEqual(
+            MTDConnectorErrorParser.format_message(error),
+            error.message,
+        )
+
+    def test_when_error_message_is_missing_then_user_friendly_message_is_used(self):
+        response = self._mock_response(
+            status_code=502,
+            payload={"error": {"code": "connector_error", "message": ""}},
+        )
+
+        error = MTDConnectorErrorParser.from_response(response)
+
+        self.assertIn("temporarily unavailable", error.message)
+        self.assertEqual(
+            MTDConnectorErrorParser.format_title(error),
+            "Connection Error",
+        )
+        self.assertNotIn("(connector_error)", MTDConnectorErrorParser.format_message(error))
+
+    def test_when_raising_connection_error_then_title_and_message_are_user_friendly(self):
+        with patch(
+            "making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser.frappe.log_error"
+        ), patch(
+            "making_tax_digital.imorphr_mtd_connector.mtd_connector_error_parser.frappe.throw"
+        ) as mock_throw:
+            MTDConnectorErrorParser.raise_connection_error(
+                ConnectionError("Name or service not known")
+            )
+
+        mock_throw.assert_called_once()
+        thrown_message = mock_throw.call_args.args[0]
+        thrown_title = mock_throw.call_args.kwargs["title"]
+        self.assertEqual(thrown_title, "Connection Error")
+        self.assertIn("Could not reach MTD Connector", thrown_message)
+        self.assertIn("Name or service not known", thrown_message)
+
     def test_when_error_envelope_is_present_then_all_fields_are_parsed(self):
         response = self._mock_response(
             payload={
