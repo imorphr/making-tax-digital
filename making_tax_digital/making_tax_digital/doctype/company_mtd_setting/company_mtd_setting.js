@@ -73,6 +73,57 @@ function prepare_filter_route_argument_for_report(key, frm) {
     return filter;
 }
 
+function parse_frappe_server_messages(response) {
+    if (!response?._server_messages) {
+        return null;
+    }
+
+    let messages;
+    try {
+        messages = JSON.parse(response._server_messages);
+    } catch (e) {
+        return null;
+    }
+
+    const lines = [];
+    for (const msg of messages) {
+        let parsed = msg;
+        if (typeof msg === "string") {
+            try {
+                parsed = JSON.parse(msg);
+            } catch (e) {
+                lines.push(msg);
+                continue;
+            }
+        }
+
+        if (Array.isArray(parsed.message)) {
+            if (parsed.as_list) {
+                lines.push(
+                    `<ul style="padding-left: 20px; margin-bottom: 0;">` +
+                    parsed.message.map((m) => `<li>${m}</li>`).join("") +
+                    `</ul>`
+                );
+            } else {
+                lines.push(parsed.message.join("<br>"));
+            }
+        } else if (parsed.message) {
+            lines.push(parsed.message);
+        }
+    }
+
+    return lines.length ? lines.join("<br>") : null;
+}
+
+function build_hmrc_connection_unknown_response(warning_message = null) {
+    return {
+        status: "unknown",
+        warning_message:
+            warning_message ||
+            __("Unable to verify HMRC connection status. Try again later."),
+    };
+}
+
 async function refresh_hmrc_connection_status(frm) {
     const field = frm.get_field("hmrc_connection_status");
     if (!field) {
@@ -89,13 +140,18 @@ async function refresh_hmrc_connection_status(frm) {
     try {
         const response = await frappe.call({
             method: `${MTD_VAT_METHOD}.get_hmrc_connection_status`,
-            args: { company: frm.doc.company }
+            args: { company: frm.doc.company },
+            silent: true,
         });
         render_hmrc_connection_status(field, response.message);
         update_hmrc_connection_actions(frm, response.message);
-    } catch (e) {
-        render_hmrc_connection_status(field, { status: "unknown" });
-        update_hmrc_connection_actions(frm, { status: "unknown" });
+    } catch (xhr) {
+        const data = xhr?.responseJSON || xhr;
+        const status_response = build_hmrc_connection_unknown_response(
+            parse_frappe_server_messages(data)
+        );
+        render_hmrc_connection_status(field, status_response);
+        update_hmrc_connection_actions(frm, status_response);
     }
 }
 
