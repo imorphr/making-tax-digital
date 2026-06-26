@@ -14,6 +14,7 @@ import frappe
 import requests
 from frappe import _
 from frappe.utils import get_url
+from frappe.utils.data import get_link_to_form
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
@@ -377,16 +378,36 @@ def _connector_config_values(settings=None) -> dict[str, Any]:
     }
 
 
+def _is_connector_values_complete(values: dict[str, Any]) -> bool:
+    return not any(not value for key, value in values.items() if key != "quantity")
+
+
+def _is_connector_config_complete(settings=None) -> bool:
+    return _is_connector_values_complete(_connector_config_values(settings))
+
+
 def _validate_complete_connector_config(settings=None) -> dict[str, Any]:
     values = _connector_config_values(settings)
-    missing = [key for key, value in values.items() if key != "quantity" and not value]
-    if missing:
-        frappe.throw(
-            _("MTD Connector configuration is incomplete. Missing: {0}").format(
-                ", ".join(missing)
-            )
-        )
+    if not _is_connector_values_complete(values):
+        frappe.throw(_incomplete_connector_config_message())
     return values
+
+
+def _incomplete_connector_config_message() -> str:
+    settings_link = (
+        f'<a href="{get_url(SETTINGS_FORM_PATH)}">{_("MTD General Settings")}</a>'
+    )
+    return _(
+        "MTD Connector configuration is incomplete. Go to {0} to complete it."
+    ).format(settings_link)
+
+
+def _missing_vrn_warning_message(company: str) -> str:
+    company_link = get_link_to_form("Company", company, company)
+    tax_id_label = frappe.get_meta("Company").get_label("tax_id") or _("Tax ID")
+    return _(
+        "This company does not have a VAT Registration Number (VRN). Open {0} and set {1} before connecting to HMRC."
+    ).format(company_link, f"<strong>{tax_id_label}</strong>")
 
 
 def _validate_quantity(quantity: int | str | None) -> int:

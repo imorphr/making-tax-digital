@@ -13,6 +13,7 @@ AGENT_DECLARATION_BODY = '''I confirm that my client has received a copy of the 
 return and approved the information as being correct and complete to the best of 
 their knowledge and belief.'''
 
+
 # Whitelisted wrappers
 @frappe.whitelist()
 def lookup_number(company_name: str, target_vat_number: str | None = None, requester_vat_numer: str | None = None):
@@ -164,18 +165,30 @@ class HMRCVATClient:
         from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
             _assert_has_company_mtd_setting_permission,
             _get_company_vrn,
+            _get_settings,
+            _incomplete_connector_config_message,
+            _is_connector_config_complete,
+            _missing_vrn_warning_message,
             fetch_hmrc_connection_status,
         )
 
         _assert_has_company_mtd_setting_permission(company_name, "read")
         vrn = _get_company_vrn(company_name)
         if not vrn:
-            return {"vrn": None, "status": "not_connected"}
+            return {
+                "vrn": None,
+                "status": "unknown",
+                "warning_message": _missing_vrn_warning_message(company_name),
+            }
 
-        try:
-            return fetch_hmrc_connection_status(company_name)
-        except Exception:
-            return {"vrn": vrn, "status": "unknown"}
+        if not _is_connector_config_complete(_get_settings()):
+            return {
+                "vrn": vrn,
+                "status": "unknown",
+                "warning_message": _incomplete_connector_config_message(),
+            }
+
+        return fetch_hmrc_connection_status(company_name)
 
     def start_oauth(self) -> dict[str, Any]:
         from making_tax_digital.imorphr_mtd_connector.mtd_connector import (

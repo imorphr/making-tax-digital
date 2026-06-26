@@ -1,4 +1,5 @@
 from unittest.mock import Mock, patch
+from urllib.parse import quote
 
 import frappe
 from frappe import ValidationError
@@ -319,14 +320,22 @@ class TestHMRCVATOAuth(FrappeTestCase):
             mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token"
         )
 
-    def test_when_company_has_no_vrn_then_hmrc_connection_status_is_not_connected(self):
+    def test_when_company_has_no_vrn_then_hmrc_connection_status_returns_warning(self):
         company = self._create_company_with_vrn(None)
 
-        result = vat.get_hmrc_connection_status(company=company)
+        with patch(
+            "making_tax_digital.imorphr_mtd_connector.mtd_connector.fetch_hmrc_connection_status"
+        ) as mock_fetch_hmrc_connection_status:
+            result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": None, "status": "not_connected"})
+        mock_fetch_hmrc_connection_status.assert_not_called()
+        self.assertEqual(result["vrn"], None)
+        self.assertEqual(result["status"], "unknown")
+        self.assertIn("VAT Registration Number", result["warning_message"])
+        self.assertIn("Tax ID", result["warning_message"])
+        self.assertIn(f"/app/company/{quote(company)}", result["warning_message"])
 
-    def test_when_connector_config_is_incomplete_then_hmrc_connection_status_is_unknown(
+    def test_when_connector_config_is_incomplete_then_hmrc_connection_status_returns_warning(
         self,
     ):
         company = self._create_company_with_vrn("123456789")
@@ -335,9 +344,18 @@ class TestHMRCVATOAuth(FrappeTestCase):
             mtd_connector_tenant_id="ten_1",
         )
 
-        result = vat.get_hmrc_connection_status(company=company)
+        with patch(
+            "making_tax_digital.imorphr_mtd_connector.mtd_connector.fetch_hmrc_connection_status"
+        ) as mock_fetch_hmrc_connection_status:
+            result = vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": "123456789", "status": "unknown"})
+        mock_fetch_hmrc_connection_status.assert_not_called()
+        self.assertEqual(result["vrn"], "123456789")
+        self.assertEqual(result["status"], "unknown")
+        self.assertIn(
+            "MTD Connector configuration is incomplete", result["warning_message"]
+        )
+        self.assertIn("/app/mtd-general-settings", result["warning_message"])
 
     def test_when_hmrc_connection_status_is_blocked_then_status_is_passthrough(self):
         company = self._create_company_with_vrn("123456789")
@@ -432,7 +450,7 @@ class TestHMRCVATOAuth(FrappeTestCase):
 
         self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
 
-    def test_when_hmrc_connection_status_request_fails_then_unknown_is_returned(self):
+    def test_when_hmrc_connection_status_request_fails_then_error_is_raised(self):
         company = self._create_company_with_vrn("123456789")
         self._set_settings(
             mtd_connector_url="https://connector.example.com",
@@ -452,7 +470,9 @@ class TestHMRCVATOAuth(FrappeTestCase):
             },
         )
 
-        with patch("requests.request", return_value=response):
-            result = vat.get_hmrc_connection_status(company=company)
+        with patch("requests.request", return_value=response), self.assertRaises(
+            ValidationError
+        ) as context:
+            vat.get_hmrc_connection_status(company=company)
 
-        self.assertEqual(result, {"vrn": "123456789", "status": "unknown"})
+        self.assertIn("Subscription is not active", str(context.exception))

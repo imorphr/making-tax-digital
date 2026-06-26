@@ -73,6 +73,16 @@ class TestMTDConnector(FrappeTestCase):
             "https://connector.example.com/api/v1/plans",
         )
 
+    def test_when_connector_config_is_incomplete_then_error_links_to_mtd_general_settings(self):
+        with self.assertRaises(ValidationError) as context:
+            mtd_connector._validate_complete_connector_config(self.settings)
+
+        message = str(context.exception)
+        self.assertIn("MTD Connector configuration is incomplete", message)
+        self.assertIn("MTD General Settings", message)
+        self.assertIn(mtd_connector.SETTINGS_FORM_PATH, message)
+        self.assertNotIn("Missing:", message)
+
     def test_when_building_hmrc_connection_status_url_then_vrn_is_included_in_path(self):
         urls = MTDConnectorURLs("https://connector.example.com")
 
