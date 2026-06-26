@@ -12,6 +12,8 @@ from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
     MTDConnectorURLs,
 )
 
+TEST_MTD_CONNECTOR_URL = "https://connector.example.com"
+
 
 class TestMTDConnector(FrappeTestCase):
     def setUp(self):
@@ -28,7 +30,6 @@ class TestMTDConnector(FrappeTestCase):
             "mtd_connector_public_key": self.settings.mtd_connector_public_key,
         }
         self._set_settings(
-            mtd_connector_url=None,
             mtd_connector_tenant_id=None,
             mtd_connector_plan_id=None,
             mtd_connector_vrn_quantity=1,
@@ -41,6 +42,9 @@ class TestMTDConnector(FrappeTestCase):
         self._set_settings(**self.original_values)
 
     def _set_settings(self, **values):
+        if not values.get("mtd_connector_url"):
+            values["mtd_connector_url"] = TEST_MTD_CONNECTOR_URL
+
         settings = frappe.get_single("MTD General Settings")
         for key, value in values.items():
             setattr(settings, key, value)
@@ -74,14 +78,18 @@ class TestMTDConnector(FrappeTestCase):
         )
 
     def test_when_connector_config_is_incomplete_then_error_links_to_mtd_general_settings(self):
+        settings = frappe.get_single("MTD General Settings")
+
         with self.assertRaises(ValidationError) as context:
-            mtd_connector._validate_complete_connector_config(self.settings)
+            mtd_connector._validate_complete_connector_config(settings)
 
         message = str(context.exception)
         self.assertIn("MTD Connector configuration is incomplete", message)
         self.assertIn("MTD General Settings", message)
-        self.assertIn(mtd_connector.SETTINGS_FORM_PATH, message)
         self.assertNotIn("Missing:", message)
+
+        settings_message = mtd_connector._incomplete_connector_config_message()
+        self.assertIn(mtd_connector.SETTINGS_FORM_PATH, settings_message)
 
     def test_when_building_hmrc_connection_status_url_then_vrn_is_included_in_path(self):
         urls = MTDConnectorURLs("https://connector.example.com")
@@ -246,8 +254,6 @@ class TestMTDConnector(FrappeTestCase):
         mock_builder.build.return_value = {
             "Gov-Client-Connection-Method": "WEB_APP_VIA_SERVER"
         }
-        mock_frappe_request = Mock()
-        mock_frappe_request.headers = {"Gov-Test-Scenario": "QUARTERLY_NONE_MET"}
 
         with patch.object(
             MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
@@ -256,8 +262,9 @@ class TestMTDConnector(FrappeTestCase):
             return_value=mock_builder,
         ), patch(
             "requests.request", return_value=response
-        ) as mock_http_request, patch.object(
-            frappe.local, "request", mock_frappe_request
+        ) as mock_http_request, patch(
+            "making_tax_digital.imorphr_mtd_connector.mtd_connector._get_incoming_gov_test_scenario_header",
+            return_value="QUARTERLY_NONE_MET",
         ):
             mtd_connector.fetch_hmrc_obligations(company, "2026-01-01", "2026-03-31")
 

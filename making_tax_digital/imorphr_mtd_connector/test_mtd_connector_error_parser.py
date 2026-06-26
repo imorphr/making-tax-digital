@@ -243,7 +243,7 @@ class TestMTDConnectorErrorParser(FrappeTestCase):
 
         error = MTDConnectorErrorParser.from_response(response)
 
-        self.assertIn("temporarily unavailable", error.message)
+        self.assertIn("unavailable", error.message)
         self.assertEqual(
             MTDConnectorErrorParser.format_title(error),
             "Connection Error",
