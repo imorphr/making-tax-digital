@@ -19,7 +19,7 @@ class MTDGeneralSettings(Document):
         mtd_connector_private_key: DF.Password | None
         mtd_connector_public_key: DF.LongText | None
         mtd_connector_tenant_id: DF.Data | None
-        mtd_connector_url: DF.Data | None
+        mtd_connector_url: DF.Data
         mtd_connector_vrn_quantity: DF.Int
         multi_factor_header_reference_salt: DF.Password | None
         obligation_last_sync: DF.Datetime | None
