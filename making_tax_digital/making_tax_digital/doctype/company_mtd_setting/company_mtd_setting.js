@@ -94,9 +94,8 @@ async function refresh_hmrc_connection_status(frm) {
         render_hmrc_connection_status(field, response.message);
         update_hmrc_connection_actions(frm, response.message);
     } catch (e) {
-        const degraded = { status: "unknown" };
-        render_hmrc_connection_status(field, degraded);
-        update_hmrc_connection_actions(frm, degraded);
+        render_hmrc_connection_status(field, { status: "unknown" });
+        update_hmrc_connection_actions(frm, { status: "unknown" });
     }
 }
 
@@ -115,7 +114,12 @@ function render_hmrc_connection_status(field, status_response, { loading = false
         `<span class="indicator-pill ${color}">${frappe.utils.escape_html(label)}</span>`;
 
     let help_html = "";
-    if (status_response?.status === "connected") {
+    if (status_response?.warning_message) {
+        help_html =
+            `<div class="help-box small text-danger" style="margin-top: 8px;">` +
+            `${status_response.warning_message}` +
+            `</div>`;
+    } else if (status_response?.status === "connected") {
         help_html =
             `<div class="help-box small text-muted" style="margin-top: 8px;">` +
             `${__(
@@ -163,7 +167,7 @@ function update_hmrc_connection_actions(frm, status_response) {
         return;
     }
 
-    if (status === "not_connected") {
+    if (status === "not_connected" && !status_response?.warning_message) {
         frm.add_custom_button(__("Connect HMRC"), () => connect_hmrc(frm));
     }
 }
