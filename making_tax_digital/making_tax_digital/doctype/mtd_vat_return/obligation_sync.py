@@ -4,7 +4,11 @@ from datetime import date, timedelta
 import frappe
 from frappe.utils import now_datetime, get_datetime, get_url
 
+from making_tax_digital.api.mtd.vat import HMRCVATClient
 from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+    _hmrc_blocked_message,
+    _hmrc_connection_unknown_message,
+    _hmrc_not_connected_message,
     fetch_hmrc_obligations,
 )
 from making_tax_digital.making_tax_digital.doctype.mtd_general_settings.mtd_general_settings import (
@@ -88,6 +92,25 @@ def sync_obligations_for_all_companies():
         "company_without_mtd_setting": companies_without_mtd_setting or [],
     }
 
+def assert_hmrc_connection_ready_for_obligation_sync(company: str) -> None:
+    status_response = HMRCVATClient.get_connection_status(company)
+    warning_message = status_response.get("warning_message")
+    if warning_message:
+        frappe.throw(warning_message)
+
+    status = status_response.get("status")
+    if status == "connected":
+        return
+
+    if status == "not_connected":
+        frappe.throw(_hmrc_not_connected_message(company))
+
+    if status == "blocked":
+        frappe.throw(_hmrc_blocked_message(company))
+
+    frappe.throw(_hmrc_connection_unknown_message(company))
+
+
 #TODO: Question: If at our end status is "Fulfilled" and in hmrc sync we get status as "Open" then?
 #Like hmrc reverted the status from the last sync
 def sync_obligations_for_company(company: str, from_date: date, to_date: date) -> bool:
@@ -95,6 +118,8 @@ def sync_obligations_for_company(company: str, from_date: date, to_date: date) -
     # # TODO: HMRC test api works for particular date range only. So folloeing hard coding is done for testing
     # from_date = date(2017, 1, 25)
     # to_date = date(2018, 1, 1)
+
+    assert_hmrc_connection_ready_for_obligation_sync(company)
 
     change_found = False
     from_date_str = from_date.strftime("%Y-%m-%d")

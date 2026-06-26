@@ -1,6 +1,7 @@
 from datetime import date
 
 import frappe
+from frappe.exceptions import ValidationError
 from frappe.tests.utils import FrappeTestCase, patch
 from frappe.utils import getdate
 
@@ -34,6 +35,14 @@ class TestObligationSyncForCompany(FrappeTestCase):
             "obligation_sync_lookback_years": 2
         }).insert(ignore_permissions=True)
 
+        self.connection_status_patcher = patch(
+            "making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.HMRCVATClient.get_connection_status",
+            return_value={"status": "connected", "vrn": "123456789"},
+        )
+        self.mock_get_connection_status = self.connection_status_patcher.start()
+
+    def tearDown(self):
+        self.connection_status_patcher.stop()
 
     @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
     def test_sync_obligations_for_company_should_insert_new_obligation(self, mock_fetch):
@@ -480,3 +489,58 @@ class TestObligationSyncForCompany(FrappeTestCase):
         self.assertEqual(before.status, after.status)                       # Status is same
         self.assertTrue(changed)                                            # Should report that something changed
         self.assertEqual(after.source_json, frappe.as_json(obligation_item_updated))
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_when_hmrc_status_is_not_connected_then_throw_connect_message_and_skip_obligations_fetch(
+        self, mock_fetch
+    ):
+        self.mock_get_connection_status.return_value = {"status": "not_connected", "vrn": "123456789"}
+
+        with self.assertRaises(ValidationError) as context:
+            sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        self.assertIn("is not connected to HMRC", str(context.exception))
+        self.assertIn("Company MTD Setting", str(context.exception))
+        mock_fetch.assert_not_called()
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_when_hmrc_connection_status_has_warning_message_then_throw_warning_and_skip_obligations_fetch(
+        self, mock_fetch
+    ):
+        warning_message = "This company does not have a VAT Registration Number (VRN)."
+        self.mock_get_connection_status.return_value = {
+            "status": "unknown",
+            "vrn": None,
+            "warning_message": warning_message,
+        }
+
+        with self.assertRaises(ValidationError) as context:
+            sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        self.assertIn(warning_message, str(context.exception))
+        mock_fetch.assert_not_called()
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_when_hmrc_status_is_blocked_then_throw_blocked_message_and_skip_obligations_fetch(
+        self, mock_fetch
+    ):
+        self.mock_get_connection_status.return_value = {"status": "blocked", "vrn": "123456789"}
+
+        with self.assertRaises(ValidationError) as context:
+            sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        self.assertIn("exceeds your subscription quantity", str(context.exception))
+        self.assertIn("MTD General Settings", str(context.exception))
+        mock_fetch.assert_not_called()
+
+    @patch("making_tax_digital.making_tax_digital.doctype.mtd_vat_return.obligation_sync.fetch_hmrc_obligations")
+    def test_when_hmrc_status_is_unknown_without_warning_message_then_throw_unknown_message_and_skip_obligations_fetch(
+        self, mock_fetch
+    ):
+        self.mock_get_connection_status.return_value = {"status": "unknown", "vrn": "123456789"}
+
+        with self.assertRaises(ValidationError) as context:
+            sync_obligations_for_company(self.company, date(2025, 1, 1), date(2025, 12, 31))
+
+        self.assertIn("Unable to verify HMRC connection status", str(context.exception))
+        mock_fetch.assert_not_called()
