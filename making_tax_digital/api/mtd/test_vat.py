@@ -8,6 +8,8 @@ from frappe.tests.utils import FrappeTestCase
 from making_tax_digital.api.mtd import vat
 from making_tax_digital.api.mtd.vat import HMRCVATClient
 
+TEST_MTD_CONNECTOR_URL = "https://connector.example.com"
+
 VALID_RETURN_DATA = {
     "periodKey": "26A1",
     "vatDueSales": 100.0,
@@ -197,7 +199,6 @@ class TestHMRCVATOAuth(FrappeTestCase):
             "mtd_connector_public_key": self.settings.mtd_connector_public_key,
         }
         self._set_settings(
-            mtd_connector_url=None,
             mtd_connector_tenant_id=None,
             mtd_connector_plan_id=None,
             mtd_connector_vrn_quantity=1,
@@ -210,6 +211,9 @@ class TestHMRCVATOAuth(FrappeTestCase):
         self._set_settings(**self.original_values)
 
     def _set_settings(self, **values):
+        if not values.get("mtd_connector_url"):
+            values["mtd_connector_url"] = TEST_MTD_CONNECTOR_URL
+
         settings = frappe.get_single("MTD General Settings")
         for key, value in values.items():
             setattr(settings, key, value)
@@ -246,6 +250,14 @@ class TestHMRCVATOAuth(FrappeTestCase):
             "status": "connected",
             "hmrc_environment": "sandbox",
         }
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
 
         with patch(
             "making_tax_digital.imorphr_mtd_connector.mtd_connector._get_company_vrn",
@@ -358,6 +370,10 @@ class TestHMRCVATOAuth(FrappeTestCase):
         self.assertIn("/app/mtd-general-settings", result["warning_message"])
 
     def test_when_hmrc_connection_status_is_blocked_then_status_is_passthrough(self):
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+            MTDConnectorCrypto,
+        )
+
         company = self._create_company_with_vrn("123456789")
         self._set_settings(
             mtd_connector_url="https://connector.example.com",
@@ -375,7 +391,9 @@ class TestHMRCVATOAuth(FrappeTestCase):
             }
         )
 
-        with patch("requests.request", return_value=response):
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch("requests.request", return_value=response):
             result = vat.get_hmrc_connection_status(company=company)
 
         self.assertEqual(result["status"], "blocked")
@@ -451,6 +469,10 @@ class TestHMRCVATOAuth(FrappeTestCase):
         self.assertIn("does not have a valid tax ID (VRN)", str(context.exception))
 
     def test_when_hmrc_connection_status_request_fails_then_error_is_raised(self):
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+            MTDConnectorCrypto,
+        )
+
         company = self._create_company_with_vrn("123456789")
         self._set_settings(
             mtd_connector_url="https://connector.example.com",
@@ -470,7 +492,9 @@ class TestHMRCVATOAuth(FrappeTestCase):
             },
         )
 
-        with patch("requests.request", return_value=response), self.assertRaises(
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ), patch("requests.request", return_value=response), self.assertRaises(
             ValidationError
         ) as context:
             vat.get_hmrc_connection_status(company=company)

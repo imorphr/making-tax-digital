@@ -14,6 +14,8 @@ from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
 CRYPTO = "making_tax_digital.imorphr_mtd_connector.mtd_connector.MTDConnectorCrypto"
 NONCE = "making_tax_digital.imorphr_mtd_connector.mtd_connector.MTDConnectorChallengeNonce"
 
+TEST_MTD_CONNECTOR_URL = "https://connector.example.com"
+
 
 class TestConnectorSubscription(FrappeTestCase):
     def setUp(self):
@@ -30,7 +32,6 @@ class TestConnectorSubscription(FrappeTestCase):
             "mtd_connector_public_key": self.settings.mtd_connector_public_key,
         }
         self._set_settings(
-            mtd_connector_url=None,
             mtd_connector_tenant_id=None,
             mtd_connector_plan_id=None,
             mtd_connector_vrn_quantity=1,
@@ -43,6 +44,9 @@ class TestConnectorSubscription(FrappeTestCase):
         self._set_settings(**self.original_values)
 
     def _set_settings(self, **values):
+        if not values.get("mtd_connector_url"):
+            values["mtd_connector_url"] = TEST_MTD_CONNECTOR_URL
+
         settings = frappe.get_single("MTD General Settings")
         for key, value in values.items():
             setattr(settings, key, value)
@@ -152,6 +156,7 @@ class TestConnectorSubscription(FrappeTestCase):
 
     def test_when_subscribe_setup_is_committed_then_challenge_callback_reads_keys_in_new_context(self):
         private_key_pem, public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
+        self._set_settings(mtd_connector_url="https://connector.example.com")
         settings = frappe.get_single("MTD General Settings")
         key_data = {
             "kid": "kid-commit-test",
