@@ -410,6 +410,32 @@ def _missing_vrn_warning_message(company: str) -> str:
     ).format(company_link, f"<strong>{tax_id_label}</strong>")
 
 
+def _hmrc_not_connected_message(company: str) -> str:
+    setting_link = get_link_to_form(
+        "Company MTD Setting", company, _("Company MTD Setting")
+    )
+    return _(
+        "Company {0} is not connected to HMRC. Go to {1} and connect it to HMRC."
+    ).format(frappe.bold(company), setting_link)
+
+
+def _hmrc_blocked_message(company: str) -> str:
+    settings_link = (
+        f'<a href="{get_url(SETTINGS_FORM_PATH)}">{_("MTD General Settings")}</a>'
+    )
+    return _(
+        "Company {0} is blocked from HMRC access because this VRN exceeds your "
+        "subscription quantity. Increase your plan on {1} or contact "
+        "support@imorphr.com."
+    ).format(frappe.bold(company), settings_link)
+
+
+def _hmrc_connection_unknown_message(company: str) -> str:
+    return _(
+        "Unable to verify HMRC connection status for company {0}. Try again later."
+    ).format(frappe.bold(company))
+
+
 def _validate_quantity(quantity: int | str | None) -> int:
     try:
         parsed_quantity = int(quantity or 0)
