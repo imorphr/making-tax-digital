@@ -82,6 +82,14 @@ function should_show_subscribe_action(frm, status_response) {
     return status === "PAYMENT_PENDING" || status === "EXPIRED";
 }
 
+function should_show_billing_portal_link(status) {
+    return (
+        status === "ACTIVE" ||
+        status === "UNDER_GRACE_PERIOD" ||
+        status === "EXPIRED"
+    );
+}
+
 function add_subscribe_button(frm, status) {
     let label = __("Subscribe");
     if (status === "EXPIRED") {
@@ -145,15 +153,16 @@ function render_subscription_status(frm, status_response = null) {
     const status = has_tenant ? status_response?.status || "UNKNOWN" : "UNSUBSCRIBED";
     const label = format_status_label(status);
 
-    const status_pill = `<span class="indicator-pill ${status_color(status)}">${frappe.utils.escape_html(label)}</span>`;
-    const refresh_button = has_tenant
-        ? `<button type="button" class="btn btn-xs mtd-refresh-status" ` +
-          `style="background: none; border: none; box-shadow: none; padding: 0; ` +
-          `stroke-width: 1.5px;" ` +
-          `title="${__("Refresh Subscription Status")}">${frappe.utils.icon("refresh", "sm")}</button>`
+    const status_pill = render_status_pill_with_refresh(status, label, has_tenant);
+    const billing_portal_link = should_show_billing_portal_link(status)
+        ? `<a href="#" class="mtd-billing-portal" ` +
+          `style="color: #2490ef !important; text-decoration: underline; margin-left: 18px;">` +
+          `${__("Billing Portal")}</a>`
         : "";
 
-    const rows = [status_row_html(__("Subscription Status"), status_pill + refresh_button)];
+    const rows = [
+        status_row_html(__("Subscription Status"), status_pill + billing_portal_link)
+    ];
 
     if (status !== "UNSUBSCRIBED") {
         const plan_value = format_plan_value(frm.mtd_connector_plan_detail);
@@ -207,6 +216,25 @@ function render_subscription_status(frm, status_response = null) {
     );
 
     field.$wrapper.find(".mtd-refresh-status").on("click", () => refresh_connector_status(frm, { notify: true }));
+    field.$wrapper.find(".mtd-billing-portal").on("click", (event) => {
+        event.preventDefault();
+        open_billing_portal(frm);
+    });
+}
+
+function render_status_pill_with_refresh(status, label, has_tenant) {
+    const refresh_button = has_tenant
+        ? `<button type="button" class="btn btn-xs mtd-refresh-status" ` +
+          `style="background: none; border: none; box-shadow: none; padding: 0; ` +
+          `margin: 0; line-height: 1; color: inherit; stroke-width: 1.5px;" ` +
+          `title="${__("Refresh Subscription Status")}">${frappe.utils.icon("refresh", "sm")}</button>`
+        : "";
+
+    return (
+        `<span class="indicator-pill ${status_color(status)}" ` +
+        `style="display: inline-flex; align-items: center; gap: 6px;">` +
+        `${frappe.utils.escape_html(label)}${refresh_button}</span>`
+    );
 }
 
 function render_support_note(frm) {
@@ -457,6 +485,84 @@ async function subscribe_to_connector(frm, plan_id, quantity) {
         return;
     }
     window.location.href = checkout_url;
+}
+
+function get_frappe_call_error_text(error) {
+    const response = error?.responseJSON || error;
+    if (response?._server_messages) {
+        try {
+            const messages = JSON.parse(response._server_messages);
+            const lines = [];
+            for (const msg of messages) {
+                const parsed = typeof msg === "string" ? JSON.parse(msg) : msg;
+                if (Array.isArray(parsed?.message)) {
+                    lines.push(...parsed.message);
+                } else if (parsed?.message) {
+                    lines.push(parsed.message);
+                }
+            }
+            if (lines.length) {
+                return lines.join("\n");
+            }
+        } catch (e) {
+            // Fall through to exception message.
+        }
+    }
+
+    return error?.message || "";
+}
+
+function handle_billing_portal_error(error) {
+    const error_text = get_frappe_call_error_text(error);
+
+    if (error_text.includes("billing.no_stripe_customer")) {
+        frappe.msgprint(
+            __(
+                "Billing is not available yet. Complete your subscription payment first, or refresh subscription status if you have already paid."
+            )
+        );
+        return true;
+    }
+
+    if (error_text.includes("subscription.suspended")) {
+        frappe.msgprint(
+            __(
+                "Your MTD Connector account is suspended. Please contact support@imorphr.com for help."
+            )
+        );
+        return true;
+    }
+
+    return false;
+}
+
+async function open_billing_portal(frm) {
+    frappe.dom.freeze(__("Opening billing portal…"));
+    try {
+        const response = await frappe.call({
+            method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_billing_portal_url`,
+            freeze: false,
+            silent: true
+        });
+        const portal_url = response.message?.portal_url;
+        if (!portal_url) {
+            frappe.msgprint(__("MTD Connector did not return a billing portal URL."));
+            return;
+        }
+        window.location.href = portal_url;
+    } catch (error) {
+        if (!handle_billing_portal_error(error)) {
+            frappe.msgprint({
+                title: __("Error"),
+                message:
+                    get_frappe_call_error_text(error) ||
+                    __("Unable to open billing portal."),
+                indicator: "red"
+            });
+        }
+    } finally {
+        frappe.dom.unfreeze();
+    }
 }
 
 async function rotate_connector_keys(frm) {

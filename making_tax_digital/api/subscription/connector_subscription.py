@@ -61,6 +61,15 @@ class ConnectorSubscriptionClient:
         except Exception:
             return {"status": "UNKNOWN"}
 
+    def get_billing_portal_url(self) -> dict[str, Any]:
+        self._assert_permission("write")
+        from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
+            fetch_billing_portal_url,
+        )
+
+        result = fetch_billing_portal_url(self.settings)
+        return {"portal_url": result.get("portal_url")}
+
     def rotate_keys(self) -> dict[str, Any]:
         self._assert_permission("write")
         from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
@@ -97,6 +106,11 @@ def subscribe(
 @frappe.whitelist()
 def get_subscription_status() -> dict[str, Any]:
     return ConnectorSubscriptionClient().get_status()
+
+
+@frappe.whitelist()
+def get_billing_portal_url() -> dict[str, Any]:
+    return ConnectorSubscriptionClient().get_billing_portal_url()
 
 
 @frappe.whitelist()

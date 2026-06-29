@@ -414,3 +414,110 @@ class TestConnectorSubscription(FrappeTestCase):
         self.assertEqual(settings.mtd_connector_key_id, "kid-new")
         self.assertEqual(settings.get_password("mtd_connector_private_key"), "new-private")
         self.assertEqual(settings.mtd_connector_public_key, "new-public")
+
+    def test_when_billing_portal_url_is_fetched_then_backend_signs_billing_jwt(self):
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            payload={
+                "portal_url": "https://billing.stripe.com/p/session/test",
+                "expires_at": "2026-06-29T12:05:00Z",
+            }
+        )
+
+        with patch.object(MTDConnectorCrypto, "build_jwt", return_value="jwt-token") as mock_build_jwt, patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = connector_subscription.get_billing_portal_url()
+
+        self.assertEqual(result, {"portal_url": "https://billing.stripe.com/p/session/test"})
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="tenant.billing",
+        )
+        self.assertEqual(mock_request.call_args.args[0], "POST")
+        self.assertIn("/api/v1/tenants/me/billing-portal", mock_request.call_args.args[1])
+        self.assertEqual(
+            mock_request.call_args.kwargs["json"]["return_url"],
+            frappe.utils.get_url("/app/mtd-general-settings"),
+        )
+        self.assertEqual(
+            mock_request.call_args.kwargs["headers"]["Authorization"],
+            "Bearer jwt-token",
+        )
+
+    def test_when_user_lacks_write_permission_then_billing_portal_is_denied(self):
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+
+        with patch.object(frappe, "has_permission", return_value=False), self.assertRaises(
+            frappe.PermissionError
+        ):
+            connector_subscription.get_billing_portal_url()
+
+    def test_when_billing_portal_has_no_stripe_customer_then_error_is_surfaced(self):
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            status_code=422,
+            payload={
+                "error": {
+                    "code": "billing.no_stripe_customer",
+                    "message": "No Stripe customer for tenant",
+                }
+            },
+        )
+
+        with patch.object(MTDConnectorCrypto, "build_jwt", return_value="jwt-token"), patch(
+            "requests.request", return_value=response
+        ), self.assertRaises(ValidationError) as context:
+            connector_subscription.get_billing_portal_url()
+
+        self.assertIn("billing.no_stripe_customer", str(context.exception))
+
+    def test_when_billing_portal_tenant_is_suspended_then_error_is_surfaced(self):
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(
+            status_code=403,
+            payload={
+                "error": {
+                    "code": "subscription.suspended",
+                    "message": "Tenant is suspended",
+                }
+            },
+        )
+
+        with patch.object(MTDConnectorCrypto, "build_jwt", return_value="jwt-token"), patch(
+            "requests.request", return_value=response
+        ), self.assertRaises(ValidationError) as context:
+            connector_subscription.get_billing_portal_url()
+
+        self.assertIn("subscription.suspended", str(context.exception))
