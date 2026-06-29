@@ -153,6 +153,54 @@ class TestMTDConnector(FrappeTestCase):
             "https://connector.example.com/api/v1/hmrc/vat/123456789/fraud-prevention-header-feedback",
         )
 
+    def test_when_building_billing_portal_url_then_expected_path_is_returned(self):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.billing_portal(),
+            "https://connector.example.com/api/v1/tenants/me/billing-portal",
+        )
+
+    def test_when_fetching_billing_portal_url_then_backend_signs_billing_jwt(self):
+        settings = frappe.get_single("MTD General Settings")
+        settings.mtd_connector_url = TEST_MTD_CONNECTOR_URL
+        settings.mtd_connector_tenant_id = "ten_1"
+        settings.mtd_connector_plan_id = "price_1"
+        settings.mtd_connector_key_id = "kid-1"
+        settings.mtd_connector_private_key = "private-pem"
+        settings.mtd_connector_public_key = "public-pem"
+        response = self._mock_response(
+            payload={
+                "portal_url": "https://billing.stripe.com/p/session/test",
+                "expires_at": "2026-06-29T12:05:00Z",
+            }
+        )
+
+        with patch.object(
+            MTDConnectorCrypto, "build_jwt", return_value="jwt-token"
+        ) as mock_build_jwt, patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = mtd_connector.fetch_billing_portal_url(settings)
+
+        self.assertEqual(result["portal_url"], "https://billing.stripe.com/p/session/test")
+        mock_build_jwt.assert_called_once_with(
+            "private-pem",
+            kid="kid-1",
+            tenant_id="ten_1",
+            plan_id="price_1",
+            scope="tenant.billing",
+        )
+        self.assertEqual(mock_request.call_args.args[0], "POST")
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/tenants/me/billing-portal",
+        )
+        self.assertEqual(
+            mock_request.call_args.kwargs["json"]["return_url"],
+            frappe.utils.get_url("/app/mtd-general-settings"),
+        )
+
     def test_when_building_jwt_then_payload_contains_connector_claims(self):
         private_key_pem, _public_key_pem = MTDConnectorCrypto.generate_rsa_key_pair()
 

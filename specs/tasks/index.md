@@ -18,6 +18,7 @@ Ordered implementation tasks for the Making Tax Digital Frappe app. Each task sh
 - [x] **02** — [Persisted subscribe setup](./02-mtd-connector-persisted-subscribe-setup.md) — Persist key ID, key pair, plan, and quantity before subscribe; treat key-ready setup without tenant ID as valid retry state per [10-mtd-connector-subscription.md](../10-mtd-connector-subscription.md)
 - [x] **04** — [Subscription VRN registrations display](./04-subscription-vrn-registrations-display.md) — Show entitled and over-limit VRN pills on `MTD General Settings` when status is `ACTIVE`, from connector `vrn_registrations` per [10-mtd-connector-subscription.md](../10-mtd-connector-subscription.md)
 - [x] **05** — [HMRC connection status enum](./05-hmrc-connection-status-enum.md) — Use connector `status` (`not_connected` \| `connected` \| `blocked`) on `Company MTD Setting`; degrade to `unknown` on probe failure per [02-hmrc-auth.md](../02-hmrc-auth.md)
+- [ ] **06** — [Stripe billing portal](./06-stripe-billing-portal.md) — **Billing portal** link on `MTD General Settings` via `get_billing_portal_url` and connector `POST /api/v1/tenants/me/billing-portal` per [10-mtd-connector-subscription.md](../10-mtd-connector-subscription.md)
 
 ## HMRC VAT proxy — Frappe app (tasks 03+)
 

@@ -104,6 +104,28 @@ def fetch_subscription_status(settings) -> dict[str, Any]:
     )
 
 
+def fetch_billing_portal_url(settings) -> dict[str, Any]:
+    values = _validate_complete_connector_config(settings)
+    token = MTDConnectorCrypto.build_jwt(
+        values["private_key"],
+        kid=values["key_id"],
+        tenant_id=values["tenant_id"],
+        plan_id=values["plan_id"],
+        scope="tenant.billing",
+    )
+    result = MTDConnectorHTTPClient.post(
+        MTDConnectorURLs(values["connector_url"]).billing_portal(),
+        json={"return_url": _settings_redirect_url()},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    portal_url = result.get("portal_url")
+    if not portal_url:
+        frappe.throw(
+            _("MTD Connector billing portal response did not include portal_url.")
+        )
+    return result
+
+
 def rotate_connector_public_keys(settings) -> dict[str, Any]:
     values = _validate_complete_connector_config(settings)
 
@@ -789,3 +811,6 @@ class MTDConnectorURLs:
 
     def rotate_public_keys(self) -> str:
         return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/public-keys/rotate")
+
+    def billing_portal(self) -> str:
+        return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/billing-portal")

@@ -13,7 +13,7 @@ Specs are numbered in business-flow order. Start with `01-overview.md`, then fol
 | 07 | [07-vat-return-submission.md](07-vat-return-submission.md) | VAT return submission, declaration gating, and receipt persistence |
 | 08 | [08-test-policy.md](08-test-policy.md) | Minimum automated test coverage expectations for safe evolution |
 | 09 | [09-known-gaps.md](09-known-gaps.md) | Known functional and test coverage gaps to address |
-| 10 | [10-mtd-connector-subscription.md](10-mtd-connector-subscription.md) | MTD Connector subscription, Stripe Checkout, live status, and key rotation |
+| 10 | [10-mtd-connector-subscription.md](10-mtd-connector-subscription.md) | MTD Connector subscription, Stripe Checkout, Stripe billing portal, live status, and key rotation |
 | 11 | [11-hmrc-connector-vat-proxy.md](11-hmrc-connector-vat-proxy.md) | HMRC VAT API calls via mtd_connector (JWT, fraud headers, implemented routes) |
 
 ## Reading Order

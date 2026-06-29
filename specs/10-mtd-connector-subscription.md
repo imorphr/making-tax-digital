@@ -83,7 +83,15 @@ Integrate this Frappe app with the external `mtd_connector` service subscription
    - Sign the request with the current private key and scope `tenant.keys.rotate`.
    - Call `POST /api/v1/tenants/me/public-keys/rotate`.
    - Update local key ID, private key, and public key only after the connector accepts the new public key.
-7. Provide a public whitelisted method for the connector challenge callback.
+7. Provide an authenticated whitelisted method `get_billing_portal_url` to open the Stripe Customer Portal.
+   - Require `write` permission on `MTD General Settings`.
+   - Require complete local connector configuration.
+   - Sign a fresh RS256 JWT with scope `tenant.billing`.
+   - Include `tenant_id`, `plan_id`, `iss`, `iat`, `exp`, and a unique `jti`.
+   - Call `POST /api/v1/tenants/me/billing-portal` with body `{ "return_url": frappe.utils.get_url("/app/mtd-general-settings") }`.
+   - Return `{ "portal_url": "..." }` to the browser; do not cache `portal_url`.
+   - Connector reference: [03_09_api_tenants_me_billing_portal.md](/home/vishal/projects/imorphr/elixir/mtd_connector/specs/03_09_api_tenants_me_billing_portal.md).
+8. Provide a public whitelisted method for the connector challenge callback.
    - This method is public because it is called by `mtd_connector`, not by a logged-in Frappe user.
    - It must use the one-time nonce as custom authentication.
 
@@ -167,6 +175,14 @@ sequenceDiagram
    - When `vrn_used > quantity`, show a help note explaining that over-limit VRNs cannot be used for HMRC until the subscription quantity is increased or unused VRNs are disconnected via support.
    - Do **not** show entitled or over-limit VRN pills when status is not `ACTIVE`, even though the connector returns `vrn_registrations` for all stored statuses.
    - When `vrn_registrations` is absent (older connector), show only **VRNs Used** without VRN pill lists.
+10. Show a **Billing portal** text link in the subscription status HTML block when live subscription status is `ACTIVE`, `UNDER_GRACE_PERIOD`, or `EXPIRED`.
+    - Place the link beside the refresh subscription status control on the **Subscription Status** row.
+    - Do not show the link for `PAYMENT_PENDING`, `PAYMENT_IN_PROGRESS`, `UNSUBSCRIBED`, or `UNKNOWN`.
+    - Keep **Subscribe** / **Resubscribe** / **Complete Payment** as separate custom form buttons; do not duplicate those actions in the status HTML block.
+    - On click, freeze the page with copy **Opening billing portal…**, call `get_billing_portal_url`, then redirect the browser with `window.location` to the returned `portal_url`.
+    - On `422 billing.no_stripe_customer`, show a friendly `msgprint` explaining billing is not available yet and the user should complete payment or refresh status.
+    - On `403 subscription.suspended`, show a `msgprint` that must mention `support@imorphr.com`.
+    - Do not add extra grace-period copy for `UNDER_GRACE_PERIOD` in v1.
 
 ## Subscription Status Refresh Flow
 1. Browser JavaScript must not call `mtd_connector` directly for subscription status.
@@ -255,6 +271,34 @@ sequenceDiagram
     Frappe-->>SettingsUI: Status response only
 ```
 
+### Billing Portal Sequence
+```mermaid
+sequenceDiagram
+    participant User
+    participant SettingsUI as MTD General Settings
+    participant Frappe as Frappe Backend
+    participant Connector as mtd_connector
+    participant Stripe as Stripe_Portal
+
+    Note over SettingsUI: Status is ACTIVE, UNDER_GRACE_PERIOD, or EXPIRED
+    SettingsUI->>SettingsUI: Show Billing portal link beside refresh control
+
+    User->>SettingsUI: Click Billing portal
+    SettingsUI->>SettingsUI: Freeze page (Opening billing portal…)
+    SettingsUI->>Frappe: get_billing_portal_url()
+    Frappe->>Frappe: Sign fresh JWT with tenant.billing scope
+    Frappe->>Connector: POST /api/v1/tenants/me/billing-portal
+    Note over Frappe,Connector: Body includes return_url for /app/mtd-general-settings
+    Connector->>Stripe: BillingPortal.Session.create
+    Stripe-->>Connector: portal_url
+    Connector-->>Frappe: portal_url, expires_at
+    Frappe-->>SettingsUI: portal_url only
+    SettingsUI->>SettingsUI: Unfreeze page
+    SettingsUI->>Stripe: window.location redirect
+    User->>Stripe: Invoices, payment methods, cancel subscription
+    Stripe-->>SettingsUI: Redirect to return_url
+```
+
 ## Security Considerations
 1. Browser code must never receive the connector private key or raw JWTs.
 2. All connector API calls that need JWT authentication must happen on the Frappe backend.
@@ -278,6 +322,10 @@ sequenceDiagram
 - Status response includes `vrn_registrations` with `entitled` derived from registration order and `quantity`; UI shows VRN pills only when status is `ACTIVE`.
 - `vrn_used > quantity` with over-limit registrations; UI shows red over-limit pills and an explanatory help note.
 - Key rotation succeeds in connector but local save fails; surface a clear error because future JWT calls depend on local key state.
+- Billing portal link is shown for an allowed status but connector returns `422 billing.no_stripe_customer` because payment has not completed yet.
+- Connector returns `403 subscription.suspended`; user must be directed to `support@imorphr.com`.
+- Connector returns `403 subscription.status_forbidden` for `PAYMENT_PENDING` or `PAYMENT_IN_PROGRESS` if the link is clicked before status refresh updates the UI.
+- Stripe portal session expires before redirect; create a new session on each click (do not cache `portal_url`).
 
 ## Testing Requirements
 1. Add Python unit tests for pure helper logic such as connector URL construction, JWT generation, nonce cache keys, and partial-config validation.
@@ -290,6 +338,7 @@ sequenceDiagram
    - public challenge callback rejection for missing, invalid, or reused nonce
    - status fetch with complete config
    - key rotation success and connector error surfacing
+   - billing portal URL fetch success and connector error surfacing (`billing.no_stripe_customer`, `subscription.suspended`)
 3. Mock external connector HTTP calls in unit tests.
 4. Do not add JavaScript unit tests.
 
@@ -301,3 +350,4 @@ sequenceDiagram
 5. Key rotation is available only for an `ACTIVE` subscription and switches local signing to the new key after connector success.
 6. Connector raw error codes/messages are visible to the user when operations fail.
 7. When subscription status is `ACTIVE`, entitled and over-limit VRNs from `vrn_registrations` are shown as colored pills without persisting connector-owned state in Frappe.
+8. A user with `write` access to `MTD General Settings` can open the Stripe Customer Portal from a **Billing portal** link when subscription status is `ACTIVE`, `UNDER_GRACE_PERIOD`, or `EXPIRED`, and return to `MTD General Settings` after leaving Stripe.
