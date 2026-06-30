@@ -108,7 +108,7 @@
    "fieldname": "mtd_connector_vrn_quantity",
    "fieldtype": "Int",
    "hidden": 1,
-   "label": "Supported VRN Quantity",
+   "label": "Supported VAT Registration Number Quantity",
    "non_negative": 1,
    "read_only": 1
   },
@@ -131,7 +131,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-06-26 10:05:46.963463",
+ "modified": "2026-06-30 06:37:24.531483",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",
