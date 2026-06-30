@@ -537,7 +537,7 @@ function handle_billing_portal_error(error) {
 }
 
 async function open_billing_portal(frm) {
-    frappe.dom.freeze(__("Opening billing portal…"));
+    const portal_window = window.open("about:blank", "_blank");
     try {
         const response = await frappe.call({
             method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_billing_portal_url`,
@@ -546,11 +546,17 @@ async function open_billing_portal(frm) {
         });
         const portal_url = response.message?.portal_url;
         if (!portal_url) {
+            portal_window?.close();
             frappe.msgprint(__("MTD Connector did not return a billing portal URL."));
             return;
         }
-        window.location.href = portal_url;
+        if (portal_window) {
+            portal_window.location.href = portal_url;
+        } else {
+            window.open(portal_url, "_blank", "noopener,noreferrer");
+        }
     } catch (error) {
+        portal_window?.close();
         if (!handle_billing_portal_error(error)) {
             frappe.msgprint({
                 title: __("Error"),
@@ -560,8 +566,6 @@ async function open_billing_portal(frm) {
                 indicator: "red"
             });
         }
-    } finally {
-        frappe.dom.unfreeze();
     }
 }
 
