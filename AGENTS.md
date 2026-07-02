@@ -38,6 +38,20 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 - Every task file in `specs/tasks/` must have a corresponding entry in `specs/tasks/index.md`.
 - When adding, renaming, or removing a task file, update `specs/tasks/index.md` in the same change.
 
+## Docs
+
+### Location
+- All supplementary documentation lives in the `docs/` directory at the repository root.
+
+### Naming
+- Each doc file name starts with a two-digit sequence number, followed by an underscore and a snake_case topic slug.
+- Example: `01_getting_started.md`, `02_deployment.md`.
+
+### Index
+- Maintain `docs/index.md` as the catalogue of all docs.
+- Every doc file in `docs/` must have a corresponding entry in `docs/index.md`.
+- When adding, renaming, or removing a doc file, update `docs/index.md` in the same change.
+
 ## Technology
 - This app uses Frappe framework and it is dependent on ERPNext app
 - For any changes try to do it in frappe native way (idiomatic way). 
