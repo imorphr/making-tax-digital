@@ -4,7 +4,8 @@ Supplementary documentation for the Making Tax Digital Frappe app. Docs are numb
 
 | # | Doc | Summary |
 |---|-----|---------|
+| 01 | [01_dev_environment_setup.md](01_dev_environment_setup.md) | Local dev prerequisites, networking scenarios, connector URL, subscription, company setup, and HMRC sandbox connection |
 
 ## Reading Order
 
-_No documentation files yet. Add entries to this table when new docs are added under `docs/`._
+1. **Dev setup** — `01_dev_environment_setup.md`
