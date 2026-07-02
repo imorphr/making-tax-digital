@@ -16,14 +16,14 @@ Show entitled and over-limit VRNs on `MTD General Settings` from connector `vrn_
 
 ### 2. Form UI (`mtd_general_settings.js`)
 
-- [x] When status is `ACTIVE` and `vrn_used` / `quantity` are present, show **VRNs Used** `{vrn_used} of {quantity}`.
-- [x] Color **VRNs Used** red when `vrn_used >= quantity`, otherwise green.
+- [x] When status is `ACTIVE` and `vrn_used` / `quantity` are present, show **VAT Registration Numbers Used** `{vrn_used} of {quantity}`.
+- [x] Color **VAT Registration Numbers Used** red when `vrn_used >= quantity`, otherwise green.
 - [x] When `vrn_registrations` is present, split by `entitled`:
   - **Entitled VRNs** — green pills
   - **Over-limit VRNs** — red pills (only when at least one `entitled = false`)
 - [x] When `vrn_used > quantity`, show help note about HMRC usage and increasing quantity or contacting support.
 - [x] Do not show VRN pill lists when status is not `ACTIVE`.
-- [x] When `vrn_registrations` is absent, keep **VRNs Used** only (backward compatible).
+- [x] When `vrn_registrations` is absent, keep **VAT Registration Numbers Used** only (backward compatible).
 
 ## Acceptance criteria
 

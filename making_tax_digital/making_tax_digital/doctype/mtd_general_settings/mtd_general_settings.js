@@ -192,7 +192,7 @@ function render_subscription_status(frm, status_response = null) {
             const at_capacity = vrn_used >= quantity;
             rows.push(
                 status_row(
-                    __("VRNs Used"),
+                    __("VAT Registration Numbers Used"),
                     __("{0} of {1}", [status_response.vrn_used, status_response.quantity]),
                     at_capacity ? "red" : "green"
                 )
