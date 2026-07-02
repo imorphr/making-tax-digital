@@ -353,6 +353,28 @@ class TestConnectorSubscription(FrappeTestCase):
         self.assertEqual(result["status"], "ACTIVE")
         self.assertEqual(mock_request.call_args.kwargs["headers"]["Authorization"], "Bearer jwt-token")
 
+    def test_when_status_is_fetched_with_reconcile_checkout_then_query_param_is_sent(self):
+        self._set_settings(
+            mtd_connector_url="https://connector.example.com",
+            mtd_connector_tenant_id="ten_1",
+            mtd_connector_plan_id="price_1",
+            mtd_connector_key_id="kid-1",
+            mtd_connector_private_key="private-pem",
+            mtd_connector_public_key="public-pem",
+        )
+        response = self._mock_response(payload={"status": "ACTIVE", "plan_id": "price_1"})
+
+        with patch.object(MTDConnectorCrypto, "build_jwt", return_value="jwt-token"), patch(
+            "requests.request", return_value=response
+        ) as mock_request:
+            result = connector_subscription.get_subscription_status(reconcile_checkout=True)
+
+        self.assertEqual(result["status"], "ACTIVE")
+        self.assertEqual(
+            mock_request.call_args.args[1],
+            "https://connector.example.com/api/v1/tenants/me/subscriptions/price_1?reconcile_checkout=true",
+        )
+
     def test_when_connector_config_is_incomplete_then_subscription_status_is_unknown(self):
         self._set_settings(
             mtd_connector_url="https://connector.example.com",

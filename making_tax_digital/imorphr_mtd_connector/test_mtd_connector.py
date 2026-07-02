@@ -161,6 +161,20 @@ class TestMTDConnector(FrappeTestCase):
             "https://connector.example.com/api/v1/tenants/me/billing-portal",
         )
 
+    def test_when_building_subscription_status_url_with_reconcile_checkout_then_query_param_is_included(
+        self,
+    ):
+        urls = MTDConnectorURLs("https://connector.example.com")
+
+        self.assertEqual(
+            urls.subscription_status("price_1"),
+            "https://connector.example.com/api/v1/tenants/me/subscriptions/price_1",
+        )
+        self.assertEqual(
+            urls.subscription_status("price_1", reconcile_checkout=True),
+            "https://connector.example.com/api/v1/tenants/me/subscriptions/price_1?reconcile_checkout=true",
+        )
+
     def test_when_fetching_billing_portal_url_then_backend_signs_billing_jwt(self):
         settings = frappe.get_single("MTD General Settings")
         settings.mtd_connector_url = TEST_MTD_CONNECTOR_URL

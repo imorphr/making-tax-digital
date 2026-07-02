@@ -50,14 +50,16 @@ class ConnectorSubscriptionClient:
             quantity=resolved_quantity,
         )
 
-    def get_status(self) -> dict[str, Any]:
+    def get_status(self, *, reconcile_checkout: bool = False) -> dict[str, Any]:
         self._assert_permission("read")
         try:
             from making_tax_digital.imorphr_mtd_connector.mtd_connector import (
                 fetch_subscription_status,
             )
 
-            return fetch_subscription_status(self.settings)
+            return fetch_subscription_status(
+                self.settings, reconcile_checkout=reconcile_checkout
+            )
         except Exception:
             return {"status": "UNKNOWN"}
 
@@ -103,9 +105,19 @@ def subscribe(
     return ConnectorSubscriptionClient().subscribe(plan_id, quantity)
 
 
+def _coerce_bool(value, *, default: bool = False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).lower() in {"1", "true", "yes"}
+
+
 @frappe.whitelist()
-def get_subscription_status() -> dict[str, Any]:
-    return ConnectorSubscriptionClient().get_status()
+def get_subscription_status(reconcile_checkout: bool | int | str | None = None) -> dict[str, Any]:
+    return ConnectorSubscriptionClient().get_status(
+        reconcile_checkout=_coerce_bool(reconcile_checkout)
+    )
 
 
 @frappe.whitelist()
