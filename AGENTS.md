@@ -24,6 +24,20 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 ### Content
 - Do not include a **Module Map** section in spec files. Specs describe behaviour and requirements, not file-to-responsibility mappings.
 
+## Tasks
+
+### Location
+- All implementation tasks live in the `specs/tasks/` directory.
+
+### Naming
+- Each task file name starts with a two-digit sequence number, followed by a hyphen and a kebab-case topic slug.
+- Example: `01-mtd-connector-subscription.md`, `02-mtd-connector-persisted-subscribe-setup.md`.
+
+### Index
+- Maintain `specs/tasks/index.md` as the catalogue of all tasks.
+- Every task file in `specs/tasks/` must have a corresponding entry in `specs/tasks/index.md`.
+- When adding, renaming, or removing a task file, update `specs/tasks/index.md` in the same change.
+
 ## Technology
 - This app uses Frappe framework and it is dependent on ERPNext app
 - For any changes try to do it in frappe native way (idiomatic way). 
