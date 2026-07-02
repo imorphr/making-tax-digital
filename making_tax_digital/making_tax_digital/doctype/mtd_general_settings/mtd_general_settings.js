@@ -122,9 +122,15 @@ function add_connector_button(frm, label, handler) {
     frm.mtd_connector_added_buttons[label] = true;
 }
 
-async function refresh_connector_status(frm, { notify = false } = {}) {
+async function refresh_connector_status(frm, { notify = false, reconcile_checkout = false } = {}) {
+    const args = {};
+    if (reconcile_checkout) {
+        args.reconcile_checkout = true;
+    }
+
     const response = await frappe.call({
-        method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_subscription_status`
+        method: `${MTD_CONNECTOR_SUBSCRIPTION_METHOD}.get_subscription_status`,
+        args
     });
     frm.mtd_connector_status = response.message;
     render_subscription_status(frm, response.message);
@@ -215,7 +221,9 @@ function render_subscription_status(frm, status_response = null) {
             `${rows.join("")}${over_limit_note_html}</div>`
     );
 
-    field.$wrapper.find(".mtd-refresh-status").on("click", () => refresh_connector_status(frm, { notify: true }));
+    field.$wrapper.find(".mtd-refresh-status").on("click", () =>
+        refresh_connector_status(frm, { notify: true, reconcile_checkout: true })
+    );
     field.$wrapper.find(".mtd-billing-portal").on("click", (event) => {
         event.preventDefault();
         open_billing_portal(frm);

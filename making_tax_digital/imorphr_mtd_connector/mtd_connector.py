@@ -87,7 +87,9 @@ def subscribe_to_connector(
     }
 
 
-def fetch_subscription_status(settings) -> dict[str, Any]:
+def fetch_subscription_status(
+    settings, *, reconcile_checkout: bool = False
+) -> dict[str, Any]:
     values = _validate_complete_connector_config(settings)
     token = MTDConnectorCrypto.build_jwt(
         values["private_key"],
@@ -98,7 +100,7 @@ def fetch_subscription_status(settings) -> dict[str, Any]:
     )
     return MTDConnectorHTTPClient.get(
         MTDConnectorURLs(values["connector_url"]).subscription_status(
-            values["plan_id"]
+            values["plan_id"], reconcile_checkout=reconcile_checkout
         ),
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -761,8 +763,13 @@ class MTDConnectorURLs:
     def subscribe(self) -> str:
         return self.api_url(f"{self.API_V1_PREFIX}/tenants/subscribe")
 
-    def subscription_status(self, plan_id: str) -> str:
-        return self.api_url(f"{self.API_V1_PREFIX}/tenants/me/subscriptions/{plan_id}")
+    def subscription_status(self, plan_id: str, *, reconcile_checkout: bool = False) -> str:
+        url = self.api_url(
+            f"{self.API_V1_PREFIX}/tenants/me/subscriptions/{plan_id}"
+        )
+        if reconcile_checkout:
+            return f"{url}?reconcile_checkout=true"
+        return url
 
     def hmrc_vat_connection_status(self, vrn: str) -> str:
         normalized_vrn = quote((vrn or "").strip(), safe="")
