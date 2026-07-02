@@ -183,7 +183,7 @@ function render_hmrc_connection_status(field, status_response, { loading = false
             )} ` +
             `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a> ` +
             `${__(
-                "to request disconnection. After the company is unregistered, the VRNs Used count on MTD General Settings will decrease by 1, freeing one VAT Registration Number slot on your subscription."
+                "to request disconnection. After the company is unregistered, the VAT Registration Numbers Used count on MTD General Settings will decrease by 1, freeing one VAT Registration Number slot on your subscription."
             )}` +
             `</div>`;
     } else if (status_response?.status === "blocked") {
