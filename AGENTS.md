@@ -5,7 +5,24 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 
 ## Session Start Rule
 - At the beginning of every new session, review specs under `specs/` before implementing changes.
-- Use `specs/index.md` to find the right spec, then read `specs/01-overview.md` first, followed by topic-specific spec files in sequence order.
+- Use `specs/index.md` to find the right spec, then read `specs/01_overview.md` first, followed by topic-specific spec files in sequence order.
+
+## Specs
+
+### Location
+- All specs live in the `specs/` directory at the repository root.
+
+### Naming
+- Each spec file name starts with a two-digit sequence number, followed by an underscore and a snake_case topic slug.
+- Example: `01_overview.md`, `02_mtd_connector_subscription.md`.
+
+### Index
+- Maintain `specs/index.md` as the catalogue of all specs.
+- Every spec file in `specs/` must have a corresponding entry in `specs/index.md`.
+- When adding, renaming, or removing a spec file, update `specs/index.md` in the same change.
+
+### Content
+- Do not include a **Module Map** section in spec files. Specs describe behaviour and requirements, not file-to-responsibility mappings.
 
 ## Technology
 - This app uses Frappe framework and it is dependent on ERPNext app
