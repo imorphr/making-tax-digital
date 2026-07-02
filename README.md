@@ -39,7 +39,4 @@ For local development setup, see [docs/01_dev_environment_setup.md](docs/01_dev_
 
 See **[docs/01_dev_environment_setup.md](docs/01_dev_environment_setup.md)** for local dev configuration: prerequisites, MTD Connector URL, networking scenarios, site subscription, company setup, and HMRC sandbox connection.
 
-> **Deprecated:** Earlier versions of this README described HMRC OAuth through Frappe **Connected App** (ngrok for the Frappe site, `tabConnected App` redirect URI SQL, and HMRC Developer Hub app credentials in Frappe). That flow has been replaced by the **iMORPHr MTD Connector**. HMRC tokens are no longer stored in Frappe. Do not follow the old Connected App instructions.
-
-
 
