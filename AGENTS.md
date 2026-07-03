@@ -52,6 +52,23 @@ This repository is a Frappe app that enables UK MTD VAT filing from ERPNext.
 - Every doc file in `docs/` must have a corresponding entry in `docs/index.md`.
 - When adding, renaming, or removing a doc file, update `docs/index.md` in the same change.
 
+### User documentation
+
+#### Location
+- End-user documentation lives in the `docs/user_docs/` directory.
+
+#### Naming
+- Use the same naming convention as other docs: a two-digit sequence number, followed by an underscore and a snake_case topic slug.
+- Example: `01_user_guide.md`.
+
+#### Index
+- Maintain `docs/user_docs/index.md` as the catalogue of all user docs.
+- Every doc file in `docs/user_docs/` must have a corresponding entry in `docs/user_docs/index.md`.
+- When adding, renaming, or removing a user doc file, update `docs/user_docs/index.md` in the same change.
+
+#### Images
+- Images referenced in user documentation live in `docs/user_docs/images/`.
+
 ## Technology
 - This app uses Frappe framework and it is dependent on ERPNext app
 - For any changes try to do it in frappe native way (idiomatic way). 

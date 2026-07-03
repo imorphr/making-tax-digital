@@ -391,8 +391,16 @@ function format_status_label(status) {
 
 function format_local_datetime(utc_string) {
     if (!utc_string) return "";
-    const parsed = new Date(utc_string);
-    return Number.isNaN(parsed.getTime()) ? utc_string : parsed.toLocaleString();
+
+    const utc_moment = moment.utc(utc_string);
+    if (!utc_moment.isValid()) return utc_string;
+
+    const system_timezone = frappe.boot.time_zone?.system || moment.tz.guess();
+    const system_datetime = utc_moment
+        .tz(system_timezone)
+        .format(frappe.defaultDatetimeFormat);
+
+    return frappe.datetime.str_to_user(system_datetime);
 }
 
 function render_connector_setup_message(frm, message, color = "blue") {
