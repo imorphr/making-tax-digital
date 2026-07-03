@@ -8,6 +8,8 @@ For feature specifications and business-flow documentation, see [specs/index.md]
 
 For local development setup, see [docs/01_dev_environment_setup.md](docs/01_dev_environment_setup.md).
 
+For end-user guidance on filing VAT returns, see [docs/user_docs/01_user_guide.md](docs/user_docs/01_user_guide.md).
+
 ## What This App Provides
 - HMRC OAuth 2.0 and VAT API access through the iMORPHr MTD Connector
 - VAT obligation sync from HMRC
@@ -34,6 +36,12 @@ For local development setup, see [docs/01_dev_environment_setup.md](docs/01_dev_
 4. Review computed values and evidence data.
 5. Submit to HMRC.
 6. Track submission receipt and status updates.
+
+## User Documentation
+
+End-user guides for business users filing VAT returns through the app.
+
+See **[docs/user_docs/01_user_guide.md](docs/user_docs/01_user_guide.md)** for the complete guide: subscribing, configuring companies, connecting to HMRC, preparing returns, and submitting to HMRC.
 
 ## Development Environment
 
