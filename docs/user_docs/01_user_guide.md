@@ -63,7 +63,7 @@ The following should already be in place before you use this app:
 
 ![Company Tax ID field showing VAT Registration Number](images/06_company_tax_id_vrn.png)
 
-*The **Tax ID** field on the Company form where you enter the company's VAT Registration Number.*
+<small>*The **Tax ID** field on the Company form where you enter the company's VAT Registration Number.*</small>
 
 The **Tax ID** field on the Company form must contain the company’s VAT Registration Number. This value is used when connecting to HMRC and when filing returns.
 
@@ -81,7 +81,7 @@ Open the **Making Tax Digital** workspace from the ERPNext desk. It provides sho
 
 ![Making Tax Digital workspace](images/01_making_tax_digital_workspace.png)
 
-*The Making Tax Digital workspace with shortcuts to **VAT Return**, **General Settings**, and **Company Setting**.*
+<small>*The Making Tax Digital workspace with shortcuts to **VAT Return**, **General Settings**, and **Company Setting**.*</small>
 
 ---
 
@@ -91,7 +91,7 @@ Subscription is done once per ERPNext site and covers all companies you file for
 
 ![MTD General Settings overview](images/02_mtd_general_settings_overview.png)
 
-*The **MTD General Settings** form showing subscription and obligation sync options.*
+<small>*The **MTD General Settings** form showing subscription and obligation sync options.*</small>
 
 ### Subscribe
 
@@ -103,13 +103,13 @@ Subscription is done once per ERPNext site and covers all companies you file for
 
 ![Subscribe dialog](images/03_subscribe_dialog.png)
 
-*The Subscribe dialog where you select a plan and enter the quantity of VAT Registration Numbers.*
+<small>*The Subscribe dialog where you select a plan and enter the quantity of VAT Registration Numbers.*</small>
 
 **Tip:** Purchase a quantity equal to the number of different **VAT Registration Numbers** / companies you will connect to HMRC and file for.
 
 ![Active subscription status](images/04_subscription_active.png)
 
-*The **MTD General Settings** form after a successful subscription showing active subscription status.*
+<small>*The **MTD General Settings** form after a successful subscription showing active subscription status.*</small>
 
 ### Billing Portal
 
@@ -121,7 +121,7 @@ When your subscription is active, a **Billing Portal** link appears on **MTD Gen
 
 ![Billing Portal](images/05_billing_portal.png)
 
-*The **Stripe Billing Portal** opened from **MTD General Settings** for managing payment and subscription.*
+<small>*The **Stripe Billing Portal** opened from **MTD General Settings** for managing payment and subscription.*</small>
 
 ### Obligation sync settings
 
@@ -147,13 +147,13 @@ Each company you file for needs its own **Company MTD Setting** record.
 
 ![New Company MTD Setting](images/07_company_mtd_setting_new.png)
 
-*A new **Company MTD Setting** document with the **Company** field selected before save.*
+<small>*A new **Company MTD Setting** document with the **Company** field selected before save.*</small>
 
 After saving, the **Box Setup** section appears with a table of all nine HMRC VAT boxes. Boxes that pull data from your General Ledger have an **edit** icon. Calculated boxes (Box 3 and Box 5) show a formula and cannot be edited directly.
 
 ![Company MTD Setting box table](images/08_company_mtd_setting_box_table.png)
 
-*The **Box Setup** table on **Company MTD Setting** listing all nine HMRC VAT boxes.*
+<small>*The **Box Setup** table on **Company MTD Setting** listing all nine HMRC VAT boxes.*</small>
 
 Repeat this step for every company you will file for.
 
@@ -178,19 +178,19 @@ The walkthrough below uses **Box 1** as an example. Repeat the same steps for ot
 
 ![MTD Box Setting Report filters](images/09_mtd_box_setting_report_filters.png)
 
-*The **MTD Box Setting Report** with filters and a sample date range for previewing General Ledger data.*
+<small>*The **MTD Box Setting Report** with filters and a sample date range for previewing General Ledger data.*</small>
 
 ![MTD Box Setting Report tree preview](images/10_mtd_box_setting_report_tree.png)
 
-*The hierarchical tree on the **MTD Box Setting Report** showing amounts broken down by account.*
+<small>*The hierarchical tree on the **MTD Box Setting Report** showing amounts broken down by account.*</small>
 
 ![Show Line Items enabled on Box Setting Report](images/11_mtd_box_setting_report_line_items.png)
 
-*The **MTD Box Setting Report** with **Show Line Items** enabled to display invoice-level detail.*
+<small>*The **MTD Box Setting Report** with **Show Line Items** enabled to display invoice-level detail.*</small>
 
 ![After Save Box Filter Setting](images/12_after_save_box_filter_setting.png)
 
-*The **Company MTD Setting** form after saving box filter settings for a box.*
+<small>*The **Company MTD Setting** form after saving box filter settings for a box.*</small>
 
 Follow the same process as Box 1 for other boxes except Box 3 and Box 5. Each box has its own filter. Configure them to match how your business records VAT in ERPNext.
 
@@ -217,15 +217,15 @@ Have the following ready:
 
 ![Connect to HMRC](images/13_hmrc_connection_not_connected.png)
 
-*The **HMRC Connection Status** section before connection, with the **Connect to HMRC** button.*
+<small>*The **HMRC Connection Status** section before connection, with the **Connect to HMRC** button.*</small>
 
 ![HMRC sign-in page](images/14_hmrc_oauth_login.png)
 
-*The HMRC sign-in page where you authenticate and authorise the connection.*
+<small>*The HMRC sign-in page where you authenticate and authorise the connection.*</small>
 
 ![HMRC connection connected](images/15_hmrc_connection_connected.png)
 
-*The **HMRC Connection Status** section showing **Connected** after successful authorisation.*
+<small>*The **HMRC Connection Status** section showing **Connected** after successful authorisation.*</small>
 
 ### Disconnect a company from HMRC
 
@@ -244,7 +244,7 @@ HMRC publishes VAT filing periods (obligations) for each connected company. Sync
 
 ![MTD VAT Return list with Sync Now](images/16_mtd_vat_return_list.png)
 
-*The **MTD VAT Return** list with the **Sync Now** button for fetching obligations from HMRC.*
+<small>*The **MTD VAT Return** list with the **Sync Now** button for fetching obligations from HMRC.*</small>
 
 ---
 
@@ -258,11 +258,11 @@ HMRC publishes VAT filing periods (obligations) for each connected company. Sync
 
 ![Open MTD VAT Return with Prepare Return](images/17_mtd_vat_return_open.png)
 
-*An **Open** **MTD VAT Return** with period dates and the **Prepare Return** button.*
+<small>*An **Open** **MTD VAT Return** with period dates and the **Prepare Return** button.*</small>
 
 ![Return Prepared with box amounts](images/18_mtd_vat_return_prepared.png)
 
-*A **Prepared MTD VAT Return** with all nine box amount fields populated.*
+<small>*A **Prepared MTD VAT Return** with all nine box amount fields populated.*</small>
 
 If the return is already **Prepared** and you need to recalculate, click **Regenerate Return**. This deletes the previous evidence and recalculates all boxes from scratch.
 
@@ -283,15 +283,15 @@ You cannot prepare or regenerate a return that has already been submitted (**Sen
 
 ![MTD VAT Return Report — all boxes](images/19_mtd_vat_return_report_all_boxes.png)
 
-*The **MTD VAT Return Report** showing evidence for all nine boxes.*
+<small>*The **MTD VAT Return Report** showing evidence for all nine boxes.*</small>
 
 ![MTD VAT Return Report — single box](images/20_mtd_vat_return_report_single_box.png)
 
-*The **MTD VAT Return Report** filtered to a single box using the **Box Number** filter.*
+<small>*The **MTD VAT Return Report** filtered to a single box using the **Box Number** filter.*</small>
 
 ![MTD VAT Return Report — Show Line Items](images/21_mtd_vat_return_report_line_items.png)
 
-*The **MTD VAT Return Report** with **Show Line Items** enabled for invoice-level evidence.*
+<small>*The **MTD VAT Return Report** with **Show Line Items** enabled for invoice-level evidence.*</small>
 
 You can also open the **MTD Box Setting Report** from **Company MTD Setting** at any time to preview how live General Ledger data would map to a box using your current filters. The return report, however, reflects the evidence captured when you prepared the return.
 
@@ -328,7 +328,7 @@ After submission, the **Submission Receipt** section appears on the **MTD VAT Re
 
 ![Submission Receipt section on MTD VAT Return](images/22_mtd_vat_return_submission_receipt.png)
 
-*The **Submission Receipt** section on a submitted **MTD VAT Return** confirming HMRC acceptance.*
+<small>*The **Submission Receipt** section on a submitted **MTD VAT Return** confirming HMRC acceptance.*</small>
 
 Once submitted, you can only **View Return** — you cannot prepare, regenerate, or submit again for the same period.
 
