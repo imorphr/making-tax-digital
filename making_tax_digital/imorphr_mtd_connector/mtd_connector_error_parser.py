@@ -78,12 +78,17 @@ class MTDConnectorErrorParser:
 
         hmrc_code = details.get("hmrc_code")
         hmrc_message = details.get("hmrc_message")
-        if cls._is_non_empty_string(hmrc_code) and cls._is_non_empty_string(
-            hmrc_message
-        ):
+        has_hmrc_detail_message = cls._is_non_empty_string(
+            hmrc_code
+        ) and cls._is_non_empty_string(hmrc_message)
+        if has_hmrc_detail_message:
             lines.append(cls._format_code_line(hmrc_message, hmrc_code))
 
-        lines.append(cls._format_code_line(error.message, error.code))
+        if not (
+            has_hmrc_detail_message
+            and cls._messages_are_equivalent(error.message, hmrc_message)
+        ):
+            lines.append(cls._format_code_line(error.message, error.code))
         lines.extend(cls._format_hmrc_errors(details.get("hmrc_errors")))
         lines.extend(cls._format_validation_fields(details.get("fields")))
         lines.extend(cls._format_oauth_details(details))
@@ -418,3 +423,11 @@ class MTDConnectorErrorParser:
     @staticmethod
     def _is_non_empty_string(value: Any) -> bool:
         return isinstance(value, str) and bool(value.strip())
+
+    @classmethod
+    def _messages_are_equivalent(cls, message_a: Any, message_b: Any) -> bool:
+        if not cls._is_non_empty_string(message_a):
+            return False
+        if not cls._is_non_empty_string(message_b):
+            return False
+        return message_a.strip().lower() == message_b.strip().lower()
