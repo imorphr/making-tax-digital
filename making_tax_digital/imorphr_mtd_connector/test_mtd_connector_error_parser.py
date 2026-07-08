@@ -190,6 +190,46 @@ class TestMTDConnectorErrorParser(FrappeTestCase):
         )
         self.assertEqual(title, "Rate Limit Exceeded")
 
+    def test_when_hmrc_message_matches_connector_message_then_connector_line_is_skipped(
+        self,
+    ):
+        error = MTDConnectorError(
+            code="hmrc.forbidden",
+            message="The remote endpoint has indicated that the Trader is insolvent",
+            details={
+                "hmrc_code": "RULE_INSOLVENT_TRADER",
+                "hmrc_message": "The remote endpoint has indicated that the Trader is insolvent",
+            },
+        )
+
+        message = MTDConnectorErrorParser.format_message(error)
+        title = MTDConnectorErrorParser.format_title(error)
+
+        self.assertEqual(
+            message,
+            "The remote endpoint has indicated that the Trader is insolvent (RULE_INSOLVENT_TRADER)",
+        )
+        self.assertEqual(title, "HMRC RULE_INSOLVENT_TRADER")
+
+    def test_when_hmrc_message_matches_connector_message_case_insensitively_then_connector_line_is_skipped(
+        self,
+    ):
+        error = MTDConnectorError(
+            code="hmrc.forbidden",
+            message="  Account Is Temporarily Suspended  ",
+            details={
+                "hmrc_code": "ACCOUNT_SUSPENDEDSA-100201",
+                "hmrc_message": "account is temporarily suspended",
+            },
+        )
+
+        message = MTDConnectorErrorParser.format_message(error)
+
+        self.assertEqual(
+            message,
+            "account is temporarily suspended (ACCOUNT_SUSPENDEDSA-100201)",
+        )
+
     def test_when_hmrc_extra_is_present_then_it_is_not_shown_to_users(self):
         error = MTDConnectorError(
             code="hmrc.forbidden",
