@@ -41,7 +41,9 @@ For end-user guidance on filing VAT returns, see [docs/user_docs/01_user_guide.m
 
 End-user guides for business users filing VAT returns through the app.
 
-See **[docs/user_docs/01_user_guide.md](docs/user_docs/01_user_guide.md)** for the complete guide: subscribing, configuring companies, connecting to HMRC, preparing returns, and submitting to HMRC.
+1. See **[docs/user_docs/01_user_guide.md](docs/user_docs/01_user_guide.md)** for the complete guide: subscribing, configuring companies, connecting to HMRC, preparing returns, and submitting to HMRC.
+2. https://imorphr.com/blog/uk-vat-return-filing-from-erpnext
+
 
 ## Development Environment
 
