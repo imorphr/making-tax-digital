@@ -9,6 +9,7 @@
   "mtd_connector_tenant_id",
   "mtd_connector_subscription_status_html",
   "mtd_support_note_html",
+  "mtd_billing_help_html",
   "mtd_connector_url",
   "mtd_connector_plan_id",
   "mtd_connector_vrn_quantity",
@@ -58,7 +59,7 @@
   {
    "fieldname": "section_break_kopm",
    "fieldtype": "Section Break",
-   "label": "iMORPHr MTD Connector"
+   "label": "MTD Connector (powered by www.imorphr.com)"
   },
   {
    "fieldname": "mtd_connector_subscription_status_html",
@@ -125,13 +126,18 @@
    "hidden": 1,
    "label": "Public Key",
    "read_only": 1
+  },
+  {
+   "fieldname": "mtd_billing_help_html",
+   "fieldtype": "HTML",
+   "label": "Billing Help"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-06-30 06:37:24.531483",
+ "modified": "2026-07-23 12:07:55.351194",
  "modified_by": "Administrator",
  "module": "Making Tax Digital",
  "name": "MTD General Settings",
