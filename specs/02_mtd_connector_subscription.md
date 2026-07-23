@@ -45,6 +45,7 @@ Subscription state is stored on the **MTD General Settings** single DocType.
 | `mtd_connector_public_key` | Long Text | No (set by subscribe / rotate) | RSA public key PEM (registered with connector) |
 | `mtd_connector_subscription_status_html` | HTML | N/A | Rendered subscription dashboard (client-side) |
 | `mtd_support_note_html` | HTML | N/A | Support contact note |
+| `mtd_billing_help_html` | HTML | N/A | Billing help FAQs (always visible) |
 
 ### Complete configuration check
 
@@ -228,9 +229,10 @@ If the status call throws any exception, the API layer returns `{"status": "UNKN
 |--------|-------------|------------------|----------------|------------------|
 | *(no tenant)* `UNSUBSCRIBED` | Red | Subscribe | Hidden | Hidden |
 | `ACTIVE` | Green | Hidden | Shown | Shown |
-| `UNDER_GRACE_PERIOD` | Orange | Hidden | Shown | Hidden |
-| `PAYMENT_PENDING` | Orange | Complete Payment | Hidden | Hidden |
-| `PAYMENT_IN_PROGRESS` | Blue | Hidden | Hidden | Hidden |
+| `PAST_DUE` | Orange | Hidden | Shown | Hidden |
+| `PAYMENT_PENDING` | Orange | Complete Payment | Shown | Hidden |
+| `PAYMENT_IN_PROGRESS` | Blue | Complete Payment (resume Checkout) | Shown | Hidden |
+| `CANCELLED` | Orange | Resubscribe | Shown | Hidden |
 | `EXPIRED` | Red | Resubscribe | Shown | Hidden |
 | `UNKNOWN` | Gray | Hidden | Hidden | Hidden |
 
@@ -246,6 +248,9 @@ When status is not `UNSUBSCRIBED`, the HTML dashboard shows:
   - Entitled VRN pills (green)
   - Over-limit VRN pills (red), if any
   - Over-limit help note when `vrn_used > quantity`
+- When `PAST_DUE`: orange inline note — payment issue; update payment method via Billing Portal to restore HMRC access
+- When `CANCELLED`: orange inline note — subscription cancelled; Resubscribe to restore HMRC access
+- When `EXPIRED`: orange inline note — subscription expired; Resubscribe to restore HMRC access
 
 Refresh with `reconcile_checkout=true` is used after returning from Stripe.
 
@@ -260,7 +265,7 @@ VRNs marked `entitled: false` are over the subscription limit. HMRC operations f
 
 ## Billing Portal
 
-Available when status is `ACTIVE`, `UNDER_GRACE_PERIOD`, or `EXPIRED`.
+Shown on the status dashboard for every status except `UNSUBSCRIBED` and `UNKNOWN`. The connector accepts portal sessions when status is `ACTIVE`, `PAST_DUE`, `CANCELLED`, or `EXPIRED` and a Stripe customer exists; other statuses may return `billing.no_stripe_customer` or `subscription.status_forbidden` (handled as friendly messages where known).
 
 `get_billing_portal_url` calls:
 
@@ -361,9 +366,12 @@ File: `mtd_general_settings.js`
 |---------|----------------|
 | Connector URL | Menu item → dialog → save and reload |
 | Subscribe dialog | Plan select, quantity, total cost, redirect to Stripe |
-| Status dashboard | HTML field with pills, VRN lists, billing portal link |
+| Complete Payment (`PAYMENT_IN_PROGRESS`) | Custom button resumes existing Checkout via idempotent `subscribe` (no plan dialog) |
+| Status dashboard | HTML field with pills, VRN lists, billing portal link, status notes |
+| Status notes | Orange inline notes for `PAST_DUE`, `CANCELLED`, and `EXPIRED` |
 | Refresh | Calls status with `reconcile_checkout=true` |
 | Support note | Static HTML with support@imorphr.com |
+| Billing help | Always-visible HTML FAQs (card charging, cancel, invoices) below the support note |
 | Missing URL | Dashboard headline prompting user to set connector URL |
 
 ## Permissions
@@ -388,6 +396,11 @@ File: `mtd_general_settings.js`
 - [ ] Successful subscribe returns Stripe `checkout_url` and persists `tenant_id`.
 - [ ] Failed subscribe retains keys for retry without regenerating.
 - [ ] Status dashboard reflects connector status, plan, expiry, and VRN entitlements.
+- [ ] When status is `PAYMENT_IN_PROGRESS`, **Complete Payment** resumes the existing Stripe Checkout URL via idempotent subscribe.
+- [ ] When status is `PAST_DUE`, an orange note prompts updating payment via Billing Portal; portal link is shown.
+- [ ] When status is `CANCELLED` or `EXPIRED`, an orange note prompts Resubscribe; **Resubscribe** and Billing Portal are shown.
+- [ ] Billing Portal link is shown for all statuses except `UNSUBSCRIBED` and `UNKNOWN`.
+- [ ] Billing help FAQs (card charging, cancel, invoices) are always visible below the support note.
 - [ ] Billing portal opens for eligible statuses; known billing errors show friendly messages.
 - [ ] Key rotation updates local and connector keys when subscription is `ACTIVE`.
 - [ ] Incomplete connector config blocks authenticated connector operations with a clear message.

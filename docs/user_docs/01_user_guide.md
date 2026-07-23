@@ -101,6 +101,8 @@ Subscription is done once per ERPNext site and covers all companies you file for
 4. Complete payment on the Stripe checkout page when redirected.
 5. After payment, you are returned to **MTD General Settings**. The subscription status should show as active.
 
+If you leave Stripe Checkout without paying (for example with the browser **Back** button), status stays **Payment in progress**. On **MTD General Settings**, click **Complete Payment** to open the same Stripe Checkout session again — you do not need to wait for the session to expire.
+
 ![Subscribe dialog](images/03_subscribe_dialog.png)
 
 <small>*The Subscribe dialog where you select a plan and enter the quantity of VAT Registration Numbers.*</small>
@@ -113,11 +115,17 @@ Subscription is done once per ERPNext site and covers all companies you file for
 
 ### Billing Portal
 
-When your subscription is active, a **Billing Portal** link appears on **MTD General Settings**. Use it to:
+A **Billing Portal** link appears on **MTD General Settings** whenever subscription status is known (not unsubscribed or unknown). Use it to:
 
-- Update your payment method
+- Update your payment method (especially if payment failed / past due)
 - View billing history
 - Cancel your plan
+
+If payment fails, status shows as **Past Due** with an orange note to update your card via **Billing Portal**. If the subscription is **Cancelled** or **Expired**, an orange note prompts you to **Resubscribe** to restore HMRC access.
+
+### Billing help
+
+The **Billing help** section on **MTD General Settings** explains how cards are charged (via Stripe), how to cancel through **Billing Portal**, and where to find invoices.
 
 ![Billing Portal](images/05_billing_portal.png)
 
