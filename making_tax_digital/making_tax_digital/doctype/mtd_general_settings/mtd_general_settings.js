@@ -11,6 +11,7 @@ frappe.ui.form.on("MTD General Settings", {
         frm.mtd_connector_plan_detail = null;
         render_subscription_status(frm);
         render_support_note(frm);
+        render_billing_help(frm);
         setup_connector_actions(frm);
         setup_connector_url_menu(frm);
         load_plan_detail(frm);
@@ -79,25 +80,53 @@ function should_show_subscribe_action(frm, status_response) {
     }
 
     const status = status_response?.status;
-    return status === "PAYMENT_PENDING" || status === "EXPIRED";
-}
-
-function should_show_billing_portal_link(status) {
     return (
-        status === "ACTIVE" ||
-        status === "UNDER_GRACE_PERIOD" ||
+        status === "PAYMENT_PENDING" ||
+        status === "PAYMENT_IN_PROGRESS" ||
+        status === "CANCELLED" ||
         status === "EXPIRED"
     );
 }
 
+function should_show_billing_portal_link(status) {
+    return status !== "UNSUBSCRIBED" && status !== "UNKNOWN";
+}
+
 function add_subscribe_button(frm, status) {
     let label = __("Subscribe");
-    if (status === "EXPIRED") {
+    if (status === "EXPIRED" || status === "CANCELLED") {
         label = __("Resubscribe");
-    } else if (status === "PAYMENT_PENDING") {
+    } else if (status === "PAYMENT_PENDING" || status === "PAYMENT_IN_PROGRESS") {
         label = __("Complete Payment");
     }
+
+    // In-flight Checkout: resume existing session (idempotent subscribe) without plan dialog.
+    if (status === "PAYMENT_IN_PROGRESS") {
+        add_connector_button(frm, label, () => resume_in_progress_checkout(frm));
+        return;
+    }
+
     add_connector_button(frm, label, () => show_subscribe_dialog(frm, status));
+}
+
+async function resume_in_progress_checkout(frm) {
+    const plan_id = frm.doc.mtd_connector_plan_id;
+    const quantity = frm.doc.mtd_connector_vrn_quantity || 1;
+
+    if (!plan_id) {
+        frappe.msgprint(
+            __(
+                "Cannot resume payment: plan is missing. Refresh subscription status or contact support."
+            )
+        );
+        return;
+    }
+
+    if (frm.is_dirty()) {
+        await frm.save();
+    }
+
+    await subscribe_to_connector(frm, plan_id, quantity);
 }
 
 function update_rotate_keys_menu(frm, status) {
@@ -178,7 +207,7 @@ function render_subscription_status(frm, status_response = null) {
         rows.push(status_row_html(__("Plan"), plan_pill));
     }
 
-    let over_limit_note_html = "";
+    let status_note_html = "";
 
     if (status === "ACTIVE") {
         const expires = format_local_datetime(status_response?.subscription_expires_at);
@@ -210,15 +239,17 @@ function render_subscription_status(frm, status_response = null) {
             }
 
             if (vrn_used > quantity) {
-                over_limit_note_html = render_over_limit_vrn_note(quantity);
+                status_note_html = render_over_limit_vrn_note(quantity);
             }
         }
+    } else if (status === "PAST_DUE" || status === "CANCELLED" || status === "EXPIRED") {
+        status_note_html = render_subscription_status_note(status);
     }
 
     field.$wrapper.html(
         `<div class="mtd-connector-status" ` +
             `style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 24px; margin-bottom: 15px;">` +
-            `${rows.join("")}${over_limit_note_html}</div>`
+            `${rows.join("")}${status_note_html}</div>`
     );
 
     field.$wrapper.find(".mtd-refresh-status").on("click", () =>
@@ -258,6 +289,42 @@ function render_support_note(frm) {
             )} ` +
             `<a href="mailto:support@imorphr.com"><strong>support@imorphr.com</strong></a>. ` +
             `${__("We are happy to help.")}` +
+        `</div>`
+    );
+}
+
+function render_billing_help(frm) {
+    const field = frm.get_field("mtd_billing_help_html");
+    if (!field) {
+        return;
+    }
+
+    const billing_portal = __("Billing Portal");
+    field.$wrapper.html(
+        `<div class="help-box small text-muted" ` +
+        `style="border: 1px solid var(--border-color); border-radius: var(--border-radius); padding: 12px 14px;">` +
+            `<p style="margin: 0 0 8px; font-weight: 600; color: var(--text-color);">` +
+            `${__("Billing help")}</p>` +
+            `<p style="margin: 0 0 4px; font-weight: 500; color: var(--text-color);">` +
+            `${__("How is my card charged?")}</p>` +
+            `<p style="margin: 0 0 12px;">` +
+            `${__(
+                "We use Stripe to handle all payments. Your card details never reach our servers — they're stored securely with Stripe."
+            )}</p>` +
+            `<p style="margin: 0 0 4px; font-weight: 500; color: var(--text-color);">` +
+            `${__("How do I cancel?")}</p>` +
+            `<p style="margin: 0 0 12px;">` +
+            `${__(
+                "Click {0} to open the Stripe portal where you can cancel at any time. You'll keep access until the end of your current billing period.",
+                [`<strong>${billing_portal}</strong>`]
+            )}</p>` +
+            `<p style="margin: 0 0 4px; font-weight: 500; color: var(--text-color);">` +
+            `${__("Need an invoice?")}</p>` +
+            `<p style="margin: 0;">` +
+            `${__(
+                "All invoices are available in the Stripe portal under {0}.",
+                [`<strong>${billing_portal}</strong>`]
+            )}</p>` +
         `</div>`
     );
 }
@@ -309,6 +376,36 @@ function render_over_limit_vrn_note(quantity) {
         )}` +
         `</div>`
     );
+}
+
+function render_subscription_status_note(status) {
+    const message = subscription_status_note_message(status);
+    if (!message) {
+        return "";
+    }
+
+    return (
+        `<div class="help-box small" ` +
+        `style="grid-column: 1 / -1; margin-top: 8px; background-color: var(--orange-50, #fff7ed); ` +
+        `border-color: var(--orange-200, #fed7aa); color: var(--orange-900, #7c2d12);">` +
+        `${frappe.utils.escape_html(message)}` +
+        `</div>`
+    );
+}
+
+function subscription_status_note_message(status) {
+    if (status === "PAST_DUE") {
+        return __(
+            "Payment issue on your card. We couldn't charge your card on the last renewal. Update your payment method via Billing Portal to restore HMRC access."
+        );
+    }
+    if (status === "CANCELLED") {
+        return __("Your subscription is cancelled. Resubscribe to restore HMRC access.");
+    }
+    if (status === "EXPIRED") {
+        return __("Your subscription is expired. Resubscribe to restore HMRC access.");
+    }
+    return "";
 }
 
 async function load_plan_detail(frm) {
@@ -412,9 +509,10 @@ function render_connector_setup_message(frm, message, color = "blue") {
 function status_color(status) {
     const colors = {
         ACTIVE: "green",
-        UNDER_GRACE_PERIOD: "orange",
+        PAST_DUE: "orange",
         PAYMENT_PENDING: "orange",
         PAYMENT_IN_PROGRESS: "blue",
+        CANCELLED: "orange",
         EXPIRED: "red",
         UNSUBSCRIBED: "red"
     };
@@ -443,7 +541,7 @@ async function show_subscribe_dialog(frm, status) {
     let dialog;
     dialog = new frappe.ui.Dialog({
         title:
-            status === "EXPIRED"
+            status === "EXPIRED" || status === "CANCELLED"
                 ? __("Resubscribe to MTD Connector")
                 : status === "PAYMENT_PENDING"
                   ? __("Complete Payment for MTD Connector")
